@@ -1,5 +1,6 @@
-import { ArrowUpRight, Box } from 'lucide-react'
+import type { CSSProperties } from 'react'
 import { useState } from 'react'
+import { ArrowUpRight, Box } from 'lucide-react'
 import { appUrl } from './routes'
 import { domains, type Domain } from './domains'
 import { extensionUrl } from './extended-experiments'
@@ -15,10 +16,10 @@ const spatialModels=[['solar','太阳系 · J2000'],['binary','双星系统'],['
   ['binaryPN','双黑洞 · 1PN 圆轨道'],['mergerReplay','双黑洞合并 · SXS 数值回放'],['ringdown','双黑洞合并残骸 · 振铃'],['collapse','均匀无压球坍缩'],
   ['orbit','倾斜双体轨道'],['escape','空间逃逸'],['assist','空间引力飞掠']] as const
 
-const directions:{domain:Domain;href:string;index:string;note:string;label:string}[]=[
-  {domain:domains[0],href:appUrl('/lab?new=1&domain=mechanics'),index:'01',note:'刚体 · 斜面 · 弹簧 · 绳杆',label:'力学'},
-  {domain:domains[1],href:appUrl('/lab?new=1&domain=electromagnetism&space=electric'),index:'02',note:'三维电磁工作台',label:'电磁学'},
-  {domain:domains[2],href:appUrl('/lab?new=1&domain=astrophysics'),index:'03',note:'轨道 · 双体 · 多体系统',label:'天体物理'},
+const directions:{domain:Domain;href:string;index:string;code:string;note:string;label:string}[]=[
+  {domain:domains[0],href:appUrl('/lab?new=1&domain=mechanics'),index:'01',code:'Mechanics',note:'刚体 · 斜面 · 弹簧 · 绳杆',label:'力学'},
+  {domain:domains[1],href:appUrl('/lab?new=1&domain=electromagnetism&space=electric'),index:'02',code:'Electromagnetism',note:'三维电磁工作台',label:'电磁学'},
+  {domain:domains[2],href:appUrl('/lab?new=1&domain=astrophysics'),index:'03',code:'Astrophysics',note:'轨道 · 双体 · 多体系统',label:'天体物理'},
 ]
 
 export function ExperimentChooser({groups}:{groups:readonly {domain:Domain;items:readonly {title:string;url:string}[]}[]}) {
@@ -32,49 +33,65 @@ export function ExperimentChooser({groups}:{groups:readonly {domain:Domain;items
   ]})),{id:'optics',name:'光学',note:'搭建几何光路，或比较双缝干涉条纹。',items:optics}].map(group=>({...group,
     items:group.items.filter(item=>item.title.toLowerCase().includes(keyword)||group.name.toLowerCase().includes(keyword)),
   }))
-  const templateCount=groups.reduce((sum,group)=>sum+group.items.length,0)+spatialModels.length
+  const visible=modelGroups.filter(group=>group.items.length)
   return <div className="sheet-page"><section className="experiment-chooser page-width paper" aria-labelledby="experiment-chooser-title">
     <header className="page-mast">
       <div>
         <p className="page-kicker"><span>PhysicLab</span><i aria-hidden="true"/><span>新建实验</span></p>
         <h1 id="experiment-chooser-title">选择实验方向</h1>
-        <p className="page-deck">先确定学科方向，再从空白场景、基础模型或三维模板开始搭建。</p>
+        <p className="page-deck">先选方向，再从空白场景或模板开始。</p>
       </div>
       <dl className="page-meta">
         <div><dt>方向</dt><dd>03</dd></div>
-        <div><dt>模板</dt><dd>{String(templateCount).padStart(2,'0')}</dd></div>
+        <div><dt>模板</dt><dd>{String(groups.reduce((sum,group)=>sum+group.items.length,0)+spatialModels.length).padStart(2,'0')}</dd></div>
       </dl>
     </header>
 
-    <div className="chooser-bands">
-      {directions.map(({domain,href,index,note,label})=>{
+    <div className="chooser-triptych">
+      {directions.map(({domain,href,index,code,note,label},position)=>{
         const Icon=domain.icon
-        return <a className="chooser-band" key={domain.id} data-domain={domain.id} href={href} aria-label={label}>
-          <span className="chooser-figure" aria-hidden="true">{index}</span>
-          <span className="chooser-band-main">
-            <span className="chooser-title"><span className="chooser-icon" aria-hidden="true"><Icon size={16}/></span>{domain.name}</span>
-            <p>{domain.description}</p>
-          </span>
-          <span className="chooser-note" aria-hidden="true">{note}</span>
-          <span className="chooser-enter" aria-hidden="true">进入 <ArrowUpRight size={13}/></span>
-        </a>
+        return <article className="chooser-column" key={domain.id} data-domain={domain.id} style={{'--i':position} as CSSProperties}>
+          <a className="chooser-column-hit" href={href} aria-hidden="true" tabIndex={-1}/>
+          <div className="chooser-column-body">
+            <span className="chooser-head">
+              <span className="chooser-figure" aria-hidden="true">{index}</span>
+              <span className="chooser-code" aria-hidden="true">{code}</span>
+            </span>
+            <span className="chooser-title"><span className="chooser-icon" aria-hidden="true"><Icon size={15}/></span>{domain.name}</span>
+            <p className="chooser-desc">{domain.description}</p>
+            <span className="chooser-note" aria-hidden="true">{note}</span>
+          </div>
+          <a className="chooser-enter" href={href} aria-label={label}>
+            <span>进入</span><i aria-hidden="true"/><ArrowUpRight size={13} aria-hidden="true"/>
+          </a>
+        </article>
       })}
-      <a className="chooser-band chooser-band-dark" href={appUrl('/lab?new=1&space=astronomy')} aria-label="三维天体物理">
-        <span className="chooser-figure" aria-hidden="true">3D</span>
-        <span className="chooser-band-main">
-          <span className="chooser-title"><span className="chooser-icon" aria-hidden="true"><Box size={16}/></span>三维天体物理</span>
-          <p>在空间坐标系里放置恒星、行星和卫星，观察相互引力、倾斜轨道与飞掠。可在三维面板中直接建模。</p>
-        </span>
-        <span className="chooser-note" aria-hidden="true">太阳系 · 多体引力 · 双黑洞</span>
-        <span className="chooser-enter" aria-hidden="true">打开 <ArrowUpRight size={13}/></span>
-      </a>
     </div>
 
-    <section className="chooser-models" aria-labelledby="experiment-models-title">
-      <h2 className="section-label" id="experiment-models-title">基础模型与实验模板</h2>
-      <label className="chooser-search">查找模型<input type="search" value={query} onChange={e=>setQuery(e.target.value)} placeholder="例如 浮力、滑轮、电路"/></label>
+    <div className="chooser-spatial">
+      <a className="chooser-spatial-link" href={appUrl('/lab?new=1&space=astronomy')} aria-label="三维天体物理">
+        <span className="chooser-spatial-figure" aria-hidden="true">3D</span>
+        <span className="chooser-spatial-main">
+          <span className="chooser-title"><span className="chooser-icon" aria-hidden="true"><Box size={15}/></span>三维天体物理</span>
+          <p>在空间坐标系里搭建引力系统，观察轨道、飞掠与碰撞。</p>
+        </span>
+        <span className="chooser-enter" aria-hidden="true"><span>打开</span><i/><ArrowUpRight size={13}/></span>
+      </a>
+      <div className="chooser-spatial-models">
+        <p className="chooser-models-label"><span>三维模板</span><span aria-hidden="true">{String(spatialModels.length).padStart(2,'0')}</span></p>
+        <ul>{spatialModels.slice(0,6).map(([id,title])=><li key={id}>
+          <a href={appUrl('/lab?new=1&space=astronomy&spaceModel='+id)}>{title}<ArrowUpRight size={11} aria-hidden="true"/></a>
+        </li>)}</ul>
+      </div>
+    </div>
+
+    <section className="chooser-index" aria-labelledby="experiment-models-title">
+      <div className="chooser-index-head">
+        <h2 id="experiment-models-title">基础模型与实验模板</h2>
+        <label className="chooser-search">查找模型<input type="search" value={query} onChange={e=>setQuery(e.target.value)} placeholder="例如 浮力、滑轮、电路"/></label>
+      </div>
       <div className="chooser-details">
-        {modelGroups.filter(group=>group.items.length).map(({id,name,note,items},index)=><details key={id+Boolean(keyword)} data-domain={id} open={keyword?true:undefined}>
+        {visible.map(({id,name,note,items},index)=><details key={id+Boolean(keyword)} data-domain={id} open={keyword?true:undefined}>
           <summary><span className="chooser-detail-index" aria-hidden="true">{String(index+1).padStart(2,'0')}</span>{name}<span className="chooser-detail-count" aria-hidden="true">{String(items.length).padStart(2,'0')}</span></summary>
           <div className="chooser-detail-body">
             <p>{note}</p>
