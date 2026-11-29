@@ -63,6 +63,8 @@ const sidebarTemplateGroups:readonly {domain:Domain;items:readonly {title:string
     ...extendedTemplates.filter(item=>item.domain==='mechanics').map(item=>({title:item.title,url:extensionUrl(item.id)})),
   ]},
   {domain:domains[1],items:[
+    {title:'三维静电粒子加速器',url:appUrl('/lab?new=1&domain=electromagnetism&space=electric&spaceModel=accelerator')},
+    {title:'三维霍尔元件',url:appUrl('/lab?new=1&domain=electromagnetism&space=electric&spaceModel=hall')},
     ...electrostaticTemplates.map(item=>({title:item.title,url:appUrl('/lab?domain=electromagnetism&preset='+item.id)})),
     ...extendedTemplates.filter(item=>item.domain==='electromagnetism').map(item=>({title:item.title,url:extensionUrl(item.id)})),
     ...particleTemplates.map(([id,title])=>({title,url:particleTemplateUrl(id)})),
@@ -228,7 +230,9 @@ function readExtension(search:string|undefined) {
 }
 
 function Workspace() {
-  if(new URLSearchParams(location.search).has('choose'))return <ExperimentChooser groups={sidebarTemplateGroups}/>
+  const params=new URLSearchParams(location.search)
+  if(params.has('choose'))return <ExperimentChooser groups={sidebarTemplateGroups}/>
+  if(params.get('space')==='electric')return <MechanicsWorkspace search={location.search} active updateSavedAddress={()=>{}}/>
   return <DomainWorkspace/>
 }
 
@@ -296,7 +300,7 @@ function MechanicsWorkspace({search,active,updateSavedAddress}:{search:string;ac
     }
     return ()=>{mounted=false}
   },[id,params])
-  return scene?<Suspense fallback={<LabFallback/>}><Lab initial={scene} initiallySaved={Boolean(id)} active={active} spaceAstronomy={params.get('space')==='astronomy'} updateSavedAddress={updateSavedAddress}/></Suspense>:<main className="page-width library">
+  return scene?<Suspense fallback={<LabFallback/>}><Lab initial={scene} initiallySaved={Boolean(id)} active={active} spaceAstronomy={params.get('space')==='astronomy'} spaceElectric={params.get('space')==='electric'} updateSavedAddress={updateSavedAddress}/></Suspense>:<main className="page-width library">
     {error?<><p className="error-banner" role="alert">{error}</p><a className="button" href={appUrl('/experiments')}><ArrowLeft size={15}/> 返回实验库</a></>:<p className="muted">正在打开实验台…</p>}
   </main>
 }

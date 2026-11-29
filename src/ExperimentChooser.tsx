@@ -15,7 +15,7 @@ const spatialModels=[['solar','太阳系 · J2000'],['binary','双星系统'],['
 
 const directions:{domain:Domain;href:string;index:string;note:string;label:string}[]=[
   {domain:domains[0],href:appUrl('/lab?new=1&domain=mechanics'),index:'01',note:'刚体 · 斜面 · 弹簧 · 绳杆',label:'力学'},
-  {domain:domains[1],href:appUrl('/lab?new=1&domain=electromagnetism'),index:'02',note:'点电荷 · 场线 · 等势线',label:'电磁学'},
+  {domain:domains[1],href:appUrl('/lab?new=1&domain=electromagnetism&space=electric'),index:'02',note:'三维电磁工作台',label:'电磁学'},
   {domain:domains[2],href:appUrl('/lab?new=1&domain=astrophysics'),index:'03',note:'轨道 · 双体 · 多体系统',label:'天体物理'},
 ]
 

@@ -1,4 +1,5 @@
-import { appendCelestial,celestialUnits,orbitInclination,spatialPreset,withOrbitInclination } from './spatialTemplates'
+import { appendCelestial,celestialUnits,orbitInclination,spatialElectricModels,spatialPreset,withOrbitInclination } from './spatialTemplates'
+import { hallVoltage } from './extended-physics'
 import { useCallback,useEffect,useRef,useState } from 'react'
 import { ArrowLeft, Download, Focus, Pause, Play, Plus, Redo2, RotateCcw, Save, StepForward, Undo2, Upload } from 'lucide-react'
 import type { Experiment } from './model'
@@ -81,7 +82,7 @@ function DimensionField({label,value,commit,min=.002,max}:{label:string;value:nu
     }}/></label>
 }
 
-type Props={source:Experiment;physics:Physics;active:boolean;astronomy?:boolean;exit:()=>void;
+type Props={source:Experiment;physics:Physics;active:boolean;astronomy?:boolean;electromagnetism?:boolean;exit:()=>void;
   snapshotPlanar:()=>PlanarBranch;restorePlanar:(branch:PlanarBranch,copy:boolean)=>void}
 
 function sceneCamera(scene:SpatialScene):SpatialCamera {
@@ -94,7 +95,7 @@ function sceneCamera(scene:SpatialScene):SpatialCamera {
   return {...defaultSpatialCamera,focus,distance:Math.max(11,span*1.9,surface)}
 }
 
-export default function SpatialWorkbench({source,physics,active,astronomy=false,exit,snapshotPlanar,restorePlanar}:Props) {
+export default function SpatialWorkbench({source,physics,active,astronomy=false,electromagnetism=false,exit,snapshotPlanar,restorePlanar}:Props) {
   const [lifted]=useState(()=>liftPlanarExperiment(source,physics))
   const [storageId]=useState(()=>new URLSearchParams(window.location.search).get('spatial')||source.id)
   const key='physiclab-spatial-v1:'+storageId
@@ -110,7 +111,8 @@ export default function SpatialWorkbench({source,physics,active,astronomy=false,
     } catch {}
     const requested=new URLSearchParams(location.search).get('spaceModel')
     const initial=astronomy?(requested==='solar'?solarSystem():requested&&['orbit','three','escape','assist'].includes(requested)
-      ?{...spatialPreset(requested),celestial:astronomicalUniverse().celestial}:phenomenonPreset(requested??'')??astronomicalUniverse()):lifted.scene??emptySpatialScene()
+      ?{...spatialPreset(requested),celestial:astronomicalUniverse().celestial}:phenomenonPreset(requested??'')??astronomicalUniverse())
+      :electromagnetism?spatialPreset(spatialElectricModels.some(([id])=>id===requested)?requested!:'electric-empty'):lifted.scene??emptySpatialScene()
     return {engine:new SpatialPhysics(initial),workspace:undefined}
   })
   const [engine,setEngine]=useState(stored.engine)
@@ -146,7 +148,8 @@ export default function SpatialWorkbench({source,physics,active,astronomy=false,
   const [angles,setAngles]=useState<Vec3>([0,0,0])
   const [message,setMessage]=useState('')
   const [error,setError]=useState('')
-  const [fields,setFields]=useState({electric:false,potential:false,magnetic:false,level:4500})
+  const [fields,setFields]=useState({electric:electromagnetism&&Boolean(engine.scene.mutualElectric),potential:false,
+    magnetic:electromagnetism&&Boolean(engine.scene.induction),level:4500})
   const [fieldLines,setFieldLines]=useState<Vec3[][]>()
   const [potentialFaces,setPotentialFaces]=useState<Vec3[][]>()
   const [trace,setTrace]=useState({color:restoredView?.color??'#9ab8db',alpha:restoredView?.alpha??.75,markers:restoredView?.markers??false})
@@ -424,9 +427,10 @@ export default function SpatialWorkbench({source,physics,active,astronomy=false,
     downloadText(engine.scene.title,'csv','text/csv;charset=utf-8',rows.join('\r\n'))
   }
   const latest=engine.contactEvents.at(-1)
-  return <section className={astronomy?'spatial-workbench celestial-workbench':'spatial-workbench'} aria-label="三维实验工作台" data-domain="astrophysics">
+  const hall=engine.scene.hall
+  return <section className={astronomy?'spatial-workbench celestial-workbench':'spatial-workbench'} aria-label="三维实验工作台" data-domain={electromagnetism?'electromagnetism':'astrophysics'}>
     <header className="spatial-controls">
-      {astronomy?<a className="button compact" href={appUrl('/lab?new=1&choose=1')}><ArrowLeft size={16}/> 实验方向</a>:
+      {astronomy||electromagnetism?<a className="button compact" href={appUrl('/lab?new=1&choose=1')}><ArrowLeft size={16}/> 实验方向</a>:
         <button className="button compact" onClick={()=>{setPaused(true);exit()}}><ArrowLeft size={16}/> 返回 2D</button>}
       <strong>{engine.scene.title}</strong>
       <button className="button compact primary" disabled={engine.modelEnded} onClick={()=>{setPaused(!paused);setGridChoice(undefined);setAxesChoice(undefined)}}>{paused?<Play size={15}/>:<Pause size={15}/>} {paused?'运行':'暂停'}</button>
@@ -513,6 +517,16 @@ export default function SpatialWorkbench({source,physics,active,astronomy=false,
           {!special&&<VectorInput label={engine.scene.celestial?'自定义均匀引力场 (m/s²)':'重力加速度 (m/s²)'} value={engine.scene.gravity} commit={gravity=>update({gravity})}/>}
           {!engine.scene.celestial&&<>
           <VectorInput label="均匀电场 (N/C)" value={engine.scene.electric} commit={electric=>update({electric})}/>
+          {engine.scene.electricGap!==undefined&&<DimensionField label="加速区长度 (m)" min={.05} max={10000} value={engine.scene.electricGap} commit={electricGap=>update({electricGap})}/>}
+          {hall&&<fieldset className="spatial-intervention">
+            <legend>霍尔元件</legend>
+            {([['current','纵向电流 (A)',-5,5],['field','垂直磁场 (T)',-10,10],['density','载流子浓度 (m⁻³)',1e19,1e30],['thickness','厚度 (m)',.000001,.05]] as const)
+              .map(([key,label,min,max])=><DimensionField key={key} label={label} min={min} max={max} value={hall[key]} commit={value=>update({hall:{...hall,[key]:value}})}/>)}
+            <label>载流子<select aria-label="三维霍尔载流子" value={hall.carrier} onChange={e=>update({hall:{...hall,carrier:e.target.value==='hole'?'hole':'electron'}})}>
+              <option value="electron">电子</option><option value="hole">空穴</option>
+            </select></label>
+            <small>单一载流子的稳态模型。元件厚度在画布上放大显示。</small>
+          </fieldset>}
           <VectorInput label="均匀磁场 (T)" value={engine.scene.magnetic} commit={magnetic=>update({magnetic})}/>
           <label><input type="checkbox" checked={engine.scene.ground} onChange={e=>update({ground:e.target.checked})}/> 地面 y = 0</label>
           <label><input type="checkbox" checked={engine.scene.collisions} onChange={e=>update({collisions:e.target.checked})}/> 球体碰撞</label>
@@ -523,8 +537,8 @@ export default function SpatialWorkbench({source,physics,active,astronomy=false,
               catch(error) {setError(error instanceof Error?error.message:String(error))}
             }}/>}
           <label><input type="checkbox" checked={engine.scene.mutualElectric??false} onChange={e=>update({mutualElectric:e.target.checked})}/> 点电荷间库仑力</label>
-          <label><input type="checkbox" checked={fields.electric} onChange={e=>setFields({...fields,electric:e.target.checked})}/> 静电场线</label>
-          <label><input type="checkbox" checked={fields.potential} onChange={e=>setFields({...fields,potential:e.target.checked})}/> 等势面</label>
+          {!engine.scene.electricGap&&<><label><input type="checkbox" checked={fields.electric} onChange={e=>setFields({...fields,electric:e.target.checked})}/> 静电场线</label>
+          <label><input type="checkbox" checked={fields.potential} onChange={e=>setFields({...fields,potential:e.target.checked})}/> 等势面</label></>}
           {fields.potential&&<label>等势值 (V)<input type="number" step="any" value={fields.level} onChange={e=>setFields({...fields,level:+e.target.value})}/></label>}
           <label><input type="checkbox" checked={fields.magnetic} onChange={e=>setFields({...fields,magnetic:e.target.checked})}/> 磁场方向阵列</label>
           </>}
@@ -709,6 +723,8 @@ export default function SpatialWorkbench({source,physics,active,astronomy=false,
     </div>
     <div className="spatial-status"><time aria-label="三维模拟时间">{engine.time.toFixed(special==='ringdown'||replay?6:3)} s</time>{body&&<output aria-label="三维观测状态">{body.name}{!replay&&' · '+length(body.velocity).toFixed(2)+' m/s'}{originMode==='body'&&' · XYZ '+body.position.map(value=>value.toPrecision(3)).join(', ')+' m'}</output>}<span>{engine.scene.celestial?'三维 · 每步 '+engine.stepSeconds.toPrecision(3)+' 模拟秒':'三维 · 固定步长 60 Hz · 采样 15 Hz'}</span></div>
     {special&&<SpecialModelStatus key={special} engine={engine} loadScene={loadTemplate}/>}
+    {hall&&<div className="spatial-status"><span>横向霍尔电压</span><output aria-label="三维霍尔电压">{hallVoltage(hall).toExponential(4)} V</output></div>}
+    {engine.scene.electricGap!==undefined&&<div className="spatial-status"><span>加速区 0 ≤ X &lt; {engine.scene.electricGap} m</span><small>示例采用教学尺度的荷质比。</small></div>}
     {latest&&<details className="celestial-contacts">
       <summary>碰撞记录 · {engine.contactEvents.length} 次 · 最近 {latest.time.toPrecision(4)} s</summary>
       {[...engine.contactEvents.slice(-20)].reverse().map((event,i)=><p key={engine.contactEvents.length-i}>
@@ -750,7 +766,7 @@ export default function SpatialWorkbench({source,physics,active,astronomy=false,
           <option value="tidalCapture">引力捕获 · 三体交换</option><option value="capture">引力捕获 · 人工耗能</option>
           <option value="accretion">黑洞与周围天体</option><option value="blackholes">双黑洞系统 · 牛顿对照</option>
           <option value="binaryPN">双黑洞 · 1PN 圆轨道</option><option value="mergerReplay">双黑洞合并 · SXS 数值回放</option><option value="ringdown">双黑洞合并残骸 · 振铃</option><option value="collapse">均匀无压球坍缩</option>
-        </>}{!astronomy&&<><option value="fall">空间自由落体</option><option value="throw">空间抛体</option><option value="spring">空间弹簧振子</option>
+        </>}{electromagnetism&&spatialElectricModels.map(([id,label])=><option key={id} value={id}>{label}</option>)}{!astronomy&&!electromagnetism&&<><option value="fall">空间自由落体</option><option value="throw">空间抛体</option><option value="spring">空间弹簧振子</option>
         <option value="rigid">空间刚体接触</option><option value="pendulum">球铰空间摆</option><option value="double">空间双摆</option>
         <option value="incline">空间斜面</option><option value="surface">空间曲线轨道</option>
         <option value="helix">均匀磁场螺旋</option>

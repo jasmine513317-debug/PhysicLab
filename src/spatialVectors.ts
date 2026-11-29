@@ -18,8 +18,9 @@ export const defaultVectorView:VectorView={kinds:[],labels:'size',scales:{}}
 export function vectorsAt(engine:SpatialPhysics,body:SpatialState,kinds:readonly VectorKind[]) {
   const scene=engine.scene
   const peers=engine.bodies.filter(item=>item.id!==body.id)
+  const appliedElectric:Vec3=scene.electricGap&&(body.position[0]<0||body.position[0]>=scene.electricGap)?[0,0,0]:scene.electric
   let electric=kinds.some(kind=>kind==='electric'||kind==='electricForce')
-    ?spatialField(scene.mutualElectric?peers:[],body.position,scene.electric).field:scene.electric
+    ?spatialField(scene.mutualElectric?peers:[],body.position,appliedElectric).field:appliedElectric
   const magnetic=scene.induction?add(scene.magnetic,multiply(scene.induction.rate,engine.time)):scene.magnetic
   if(scene.induction)electric=add(electric,multiply(cross(scene.induction.rate,subtract(body.position,scene.induction.center)),-.5))
   let gravity:Vec3=[0,0,0]

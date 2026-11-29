@@ -5,6 +5,7 @@ import { inductionLoop } from './spatialFields'
 import { vectorsAt,type VectorView } from './spatialVectors'
 import { kerrDisk,weakFieldRay } from './blackHolePhysics'
 import { horizonRadius } from './celestialPhysics'
+import { hallVoltage } from './extended-physics'
 
 const meshes=new WeakMap<SpatialGeometry,ReturnType<typeof spatialMesh>>()
 
@@ -174,6 +175,26 @@ export function SpatialCanvas({engine,camera,setCamera,cameraDrag,selected,selec
       ctx.globalAlpha=1
     }
     for(const path of fieldLines??[])curve(path,'#9cb9df72')
+    if(engine.scene.electricGap!==undefined) {
+      const gap=engine.scene.electricGap
+      for(const x of [0,gap])curve([[x,1,-1],[x,3,-1],[x,3,1],[x,1,1],[x,1,-1]],'#84a9e9')
+      for(const y of [1,3])for(const z of [-1,1])segment([0,y,z],[gap,y,z],'#84a9e973',[4,4])
+      arrow([gap/2,2,0],engine.scene.electric,.8/Math.max(1,length(engine.scene.electric)),'#adc8ff','E')
+    }
+    if(engine.scene.hall) {
+      const settings=engine.scene.hall
+      const face=(y:number):Vec3[]=>[[-2,y,-1],[2,y,-1],[2,y,1],[-2,y,1],[-2,y,-1]]
+      for(const y of [1.9,2.1])curve(face(y),'#8ca7d4')
+      for(const x of [-2,2])for(const z of [-1,1])segment([x,1.9,z],[x,2.1,z],'#8ca7d4')
+      arrow([0,2.1,0],[settings.current,0,0],1.2/Math.max(.001,Math.abs(settings.current)),'#b0cef9','I')
+      arrow([0,2.1,0],[0,settings.field,0],1.3/Math.max(.01,Math.abs(settings.field)),'#ddbcfa','B')
+      const voltage=hallVoltage(settings)
+      for(const direction of [-1,1]) {
+        const point:Vec3=[0,2.1,direction*1.35],p=project(point)
+        segment([0,2.1,direction],point,'#f6cc9a')
+        if(p){ctx.fillStyle='#f6cc9a';ctx.fillText(voltage===0?'0':voltage*direction>0?'+':'−',p.x+5,p.y)}
+      }
+    }
     curve(draft,'#f3d1a6')
     for(const face of potentialFaces??[])curve([...face,face[0]],'#d1b69324')
     const loop=inductionLoop(engine)

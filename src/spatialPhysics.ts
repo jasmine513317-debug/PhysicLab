@@ -35,6 +35,9 @@ const spatialSpring=z.object({
 export const spatialSceneSchema=z.object({
   version:z.literal(1),dimension:z.literal(3),title:z.string().min(1).max(100),
   bodies:z.array(spatialBodySchema).max(60),gravity:vector,electric:vector,magnetic:vector,
+  electricGap:z.number().positive().max(10000).optional(),
+  hall:z.object({current:z.number().min(-5).max(5),field:z.number().min(-10).max(10),density:z.number().min(1e19).max(1e30),
+    thickness:z.number().min(.000001).max(.05),carrier:z.enum(['electron','hole'])}).optional(),
   mutualGravity:z.boolean(),ground:z.boolean(),collisions:z.boolean(),
   celestial:z.object({integrator:z.enum(['verlet','rk4']),softening:z.number().min(.001).max(1e12),
     secondsPerTick:z.number().min(.0001).max(2e6),maxStep:z.number().min(.0001).max(2e6),adaptive:z.boolean(),
@@ -285,8 +288,12 @@ export class SpatialPhysics {
 
   private accelerations() {
     const s=this.scene
-    if(!s.mutualGravity&&!s.mutualElectric&&!s.springs?.length&&!s.induction&&!this.timed.size)return this.background
+    if(!s.mutualGravity&&!s.mutualElectric&&!s.springs?.length&&!s.induction&&!s.electricGap&&!this.timed.size)return this.background
     const result=this.background.slice()
+    if(s.electricGap)for(const [i,body] of this.bodies.entries()) {
+      if(!body.fixed&&(body.position[0]<0||body.position[0]>=s.electricGap))
+        result[i]=subtract(result[i],multiply(s.electric,body.charge/body.mass))
+    }
     for(const [id,temporary] of this.timed) {
       const i=this.springIndices.get(id)!
       result[i]=add(result[i],multiply(temporary.force,1/this.bodies[i].mass))

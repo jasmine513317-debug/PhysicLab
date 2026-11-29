@@ -9,6 +9,11 @@ export const celestialUnits=[
   {id:'moon',name:'卫星',mass:1e8,radius:.025,display:.13},
   {id:'probe',name:'探测器',mass:1000,radius:.01,display:.085},
 ] as const
+export const spatialElectricModels=[
+  ['electric-empty','空白电磁实验'],['accelerator','静电粒子加速器'],['hall','霍尔元件'],
+  ['helix','磁场螺旋轨迹'],['electric','空间电偶极子'],['induction','空间电磁感应'],
+  ['selector','速度选择器'],['electric-balance','带电粒子重力平衡'],
+] as const
 
 export function astronomyScene():SpatialScene {
   return {...emptySpatialScene('三维天体物理实验'),gravity:[0,0,0],mutualGravity:true,collisions:false}
@@ -61,6 +66,16 @@ export function withOrbitInclination(scene:SpatialScene,degrees:number):SpatialS
 export function spatialPreset(name:string): SpatialScene {
   const template=emptySpatialScene()
   const a=spatialObject()
+  const electricBench={...template,gravity:[0,0,0] as Vec3,collisions:false}
+  if(name==='electric-empty')return {...electricBench,title:'三维电磁实验'}
+  if(name==='hall')return {...electricBench,title:'三维霍尔元件',hall:{current:.02,field:.5,density:1e22,thickness:.0001,carrier:'electron'}}
+  if(name==='accelerator')return {...electricBench,title:'三维静电粒子加速器',electric:[3,0,0],electricGap:3,
+    bodies:[{...a,name:'带电粒子',position:[0,2,0],velocity:[1,0,.2],radius:.13,charge:1}]}
+  if(name==='selector')return {...electricBench,title:'三维速度选择器',electric:[0,6,0],magnetic:[0,0,2],
+    bodies:[{...a,name:'匹配粒子',position:[-3,2,.5],velocity:[3,0,0],radius:.13,charge:1},
+      {...spatialObject('偏速粒子'),position:[-3,2,-.5],velocity:[4,0,0],radius:.13,charge:1}]}
+  if(name==='electric-balance')return {...electricBench,title:'三维带电粒子重力平衡',gravity:[0,-9.81,0],electric:[0,9.81,0],
+    bodies:[{...a,name:'带电粒子',position:[-3,2,0],velocity:[2,0,.3],radius:.13,charge:1}]}
   if(name==='throw')return {...template,title:'空间抛体',ground:true,bodies:[{...a,velocity:[2,7,3],restitution:0}]}
   if(name==='fall')return {...template,title:'空间自由落体',ground:true,bodies:[{...a,position:[0,6,0],restitution:0}]}
   if(name==='helix')return {...template,title:'均匀磁场中的螺旋运动',gravity:[0,0,0],magnetic:[0,2,0],collisions:false,

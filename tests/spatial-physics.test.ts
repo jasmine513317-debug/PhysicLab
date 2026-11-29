@@ -1,8 +1,21 @@
 import { describe, expect, it } from 'vitest'
 import { add, cross, emptySpatialScene, length, multiply, rotateSpatialVector, SpatialPhysics, spatialObject, subtract, type Vec3 } from '../src/spatialPhysics'
 import { projectSpatialExperiment } from '../src/spatialConversion'
+import { spatialPreset } from '../src/spatialTemplates'
 
 describe('spatial solvers',()=>{
+  it('accelerates inside the gap and coasts out of the original plane after leaving it',()=>{
+    const initial=spatialPreset('accelerator'),engine=new SpatialPhysics(initial)
+    for(let i=0;i<180;i++)engine.step()
+    const tracer=engine.bodies[0]
+    expect(tracer.position[0]).toBeGreaterThan(initial.electricGap!)
+    expect(tracer.position[2]).toBeCloseTo(.6,8)
+    expect(tracer.velocity[0]**2).toBeCloseTo(19,0)
+    const velocity=[...tracer.velocity]
+    for(let i=0;i<60;i++)engine.step()
+    expect(tracer.velocity).toEqual(velocity)
+    expect(SpatialPhysics.restore(engine.capture()).scene.electricGap).toBe(3)
+  })
   it('matches constant acceleration on all three axes',()=>{
     const object={...spatialObject(),position:[0,0,0] as Vec3,velocity:[1,2,3] as Vec3}
     const engine=new SpatialPhysics({...emptySpatialScene(),gravity:[2,-4,6],bodies:[object]})
