@@ -77,12 +77,6 @@ export function ExperimentChooser({groups}:{groups:readonly {domain:Domain;items
         </span>
         <span className="chooser-enter" aria-hidden="true"><span>打开</span><i/><ArrowUpRight size={13}/></span>
       </a>
-      <div className="chooser-spatial-models">
-        <p className="chooser-models-label"><span>三维模板</span><span aria-hidden="true">{String(spatialModels.length).padStart(2,'0')}</span></p>
-        <ul>{spatialModels.slice(0,6).map(([id,title])=><li key={id}>
-          <a href={appUrl('/lab?new=1&space=astronomy&spaceModel='+id)}>{title}<ArrowUpRight size={11} aria-hidden="true"/></a>
-        </li>)}</ul>
-      </div>
     </div>
 
     <section className="chooser-index" aria-labelledby="experiment-models-title">

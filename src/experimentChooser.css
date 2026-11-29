@@ -12,7 +12,7 @@
 .chooser-triptych {
   display: flex;
   align-items: stretch;
-  min-height: 302px;
+  min-height: 266px;
   overflow: hidden;
   border: 1px solid #17160f1f;
   border-radius: 10px;
@@ -70,7 +70,14 @@
 
 .chooser-column-hit { position: absolute; inset: 0; z-index: 0 }
 
-.chooser-column-body { position: relative; z-index: 1; pointer-events: none }
+.chooser-column-body {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  pointer-events: none;
+}
 
 .chooser-head {
   display: flex;
@@ -130,9 +137,7 @@
 
 .chooser-note {
   display: block;
-  margin-top: 16px;
-  padding-top: 11px;
-  border-top: 1px solid #17160f14;
+  margin-top: auto;
   color: var(--subtle);
   font: 500 9px var(--mono);
   letter-spacing: .12em;
@@ -148,7 +153,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  margin-top: auto;
+  margin-top: 12px;
   padding: 12px 0 13px;
   border-top: 1px solid #17160f1a;
   color: var(--text);
@@ -176,8 +181,6 @@
 /* 三维入口：圆角反色横条 */
 
 .chooser-spatial {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 274px;
   margin-top: 20px;
   border-radius: 10px;
   background: var(--text);
@@ -188,14 +191,14 @@
 }
 .chooser-spatial-link {
   display: grid;
-  grid-template-columns: 96px minmax(0, 1fr) 104px;
+  grid-template-columns: 96px minmax(0, 1fr) 132px;
   align-items: center;
-  gap: 18px;
-  padding: 18px 22px;
+  gap: 20px;
+  padding: 17px 24px;
   color: inherit;
 }
 .chooser-spatial-figure {
-  font: 400 50px/0.82 var(--font-figure);
+  font: 400 46px/0.82 var(--font-figure);
   letter-spacing: -.03em;
   color: transparent;
   -webkit-text-stroke: 1.2px #e9e4d75c;
@@ -206,35 +209,9 @@
 .chooser-spatial .chooser-title { margin-top: 0; font-size: 20px }
 .chooser-spatial .chooser-icon { width: 21px; height: 21px; border-color: #e9e4d766; color: var(--sheet) }
 .chooser-spatial:hover .chooser-icon { background: var(--sheet); border-color: var(--sheet); color: var(--text) }
-.chooser-spatial-main p { max-width: 58ch; color: #c9c3b1; font-size: 11.5px; line-height: 1.6 }
+.chooser-spatial-main p { max-width: 62ch; color: #c9c3b1; font-size: 11.5px; line-height: 1.6 }
 .chooser-spatial .chooser-enter { display: flex; align-items: center; gap: 8px; color: #e9e4d7; font: 600 9.5px var(--mono); letter-spacing: .2em; text-transform: uppercase; white-space: nowrap }
 .chooser-spatial .chooser-enter i { opacity: .3 }
-
-.chooser-spatial-models { padding: 14px 18px; border-left: 1px solid #ffffff1c }
-.chooser-models-label {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  margin-bottom: 6px;
-  color: #a49e8b;
-  font: 500 8.5px var(--mono);
-  letter-spacing: .2em;
-  text-transform: uppercase;
-}
-.chooser-spatial-models ul { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 10px; list-style: none; margin: 0; padding: 0 }
-.chooser-spatial-models a {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  padding: 3px 0;
-  color: #d7d1bf;
-  font-size: 11px;
-  white-space: nowrap;
-  transition: color .2s;
-}
-.chooser-spatial-models a svg { flex: none; opacity: .45 }
-.chooser-spatial-models a:hover { color: #fff }
-.chooser-spatial-models a:hover svg { opacity: 1 }
 
 /* 模板索引 */
 
@@ -334,10 +311,8 @@
   .chooser-figure { font-size: 50px }
   .chooser-title { font-size: 22px; margin-top: 13px }
   .chooser-desc { font-size: 11.5px }
-  .chooser-spatial { grid-template-columns: minmax(0, 1fr) 240px }
-  .chooser-spatial-link { grid-template-columns: 78px minmax(0, 1fr); gap: 14px; padding: 17px }
-  .chooser-spatial-link .chooser-enter { display: none }
-  .chooser-spatial-figure { font-size: 40px }
+  .chooser-spatial-link { grid-template-columns: 78px minmax(0, 1fr) 104px; gap: 14px; padding: 16px 18px }
+  .chooser-spatial-figure { font-size: 38px }
   .chooser-search input { width: 190px }
 }
 
@@ -350,8 +325,9 @@
   .chooser-column:hover::before { transform: scaleX(1) }
   .chooser-figure { font-size: 44px }
   .chooser-title { font-size: 22px }
-  .chooser-spatial { grid-template-columns: minmax(0, 1fr); margin-top: 16px }
-  .chooser-spatial-models { border-left: 0; border-top: 1px solid #ffffff1c }
+  .chooser-note { margin-top: 12px; color: var(--dim) }
+  .chooser-note { margin-top: 12px; color: var(--dim) }
+  .chooser-spatial { margin-top: 16px }
   .chooser-index { margin-top: 26px }
   .chooser-index-head h2 { font-size: 14px }
   .chooser-detail-body { padding-left: 4px }
@@ -363,11 +339,11 @@
   .chooser-title { font-size: 20px; margin-top: 12px }
   .chooser-desc { font-size: 11.5px; line-height: 1.58 }
   .chooser-note { margin-top: 13px }
-  .chooser-spatial-link { grid-template-columns: 54px minmax(0, 1fr); gap: 12px; padding: 16px 14px }
-  .chooser-spatial-figure { font-size: 28px }
+  .chooser-spatial-link { grid-template-columns: 46px minmax(0, 1fr); gap: 12px; padding: 14px }
+  .chooser-spatial-figure { font-size: 26px }
+  .chooser-spatial-link .chooser-enter { display: none }
   .chooser-spatial .chooser-title { font-size: 17px }
   .chooser-spatial-main p { font-size: 11px }
-  .chooser-spatial-models ul { grid-template-columns: minmax(0, 1fr) }
   .chooser-index-head { gap: 10px }
   .chooser-search { width: 100% }
   .chooser-search input { flex: 1; width: auto }
