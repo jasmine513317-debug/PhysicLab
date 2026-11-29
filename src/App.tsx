@@ -39,7 +39,6 @@ function useLibrary() {
 }
 export function message(e:unknown) { return e instanceof Error?e.message:'操作未完成，请重试。' }
 const newLab=appUrl('/lab?new=1&choose=1')
-const homePreviewScene=instantiate('projectile')
 function savedUrl(scene:SavedExperiment) {
   if('extension' in scene)return extensionUrl(scene.extension,scene.id)
   return appUrl('/lab?'+('domain' in scene?'domain='+scene.domain+'&':'')+'id='+encodeURIComponent(scene.id))
@@ -346,27 +345,12 @@ class ErrorBoundary extends Component<{children:ReactNode},{error:string}> {
 }
 function Home() {
   const {entries,loading}=useLibrary()
-  const previewBody=homePreviewScene.bodies[0]
-  const previewSpeed=Math.hypot(previewBody.velocity?.x??0,previewBody.velocity?.y??0).toFixed(1)
   const featured=[
     {title:'三维自由接线',description:'摆放元件、连接端子，查看电压和电流。',href:extensionUrl('circuit-builder'),icon:Zap},
     {title:'光路与双缝干涉',description:'调整透镜和缝距，观察成像和干涉条纹。',href:extensionUrl('optics-builder'),icon:Shapes},
     {title:'三维太阳系',description:'旋转视角，观察行星轨道和引力相互作用。',href:appUrl('/lab?new=1&space=astronomy&spaceModel=solar'),icon:Orbit},
   ]
-  return <SplashScreen ready heroContent={<section className="home-workbench app-frame" data-moment="cursor-spotlight" aria-label="斜抛运动场景预览"
-    onPointerMove={event=>{
-      if(event.pointerType!=='mouse')return
-      const bounds=event.currentTarget.getBoundingClientRect()
-      event.currentTarget.style.setProperty('--spot-x',(event.clientX-bounds.left)+'px')
-      event.currentTarget.style.setProperty('--spot-y',(event.clientY-bounds.top)+'px')
-    }} onPointerLeave={event=>{
-      event.currentTarget.style.setProperty('--spot-x','50%')
-      event.currentTarget.style.setProperty('--spot-y','50%')
-    }}>
-    <div className="home-workbench-top"><span className="home-window-lights" aria-hidden="true"><i/><i/><i/></span><span>实验台 <b>/</b> 斜抛运动</span><span className="home-preview-label">场景预览</span></div>
-    <div className="home-workbench-canvas"><SceneDiagram scene={homePreviewScene}/><span className="home-canvas-axis home-canvas-x">x / m</span><span className="home-canvas-axis home-canvas-y">y / m</span></div>
-    <div className="home-workbench-readout"><div><span>初速度</span><strong>{previewSpeed}<small> m/s</small></strong></div><div><span>重力加速度</span><strong>{homePreviewScene.environment.gravity.toFixed(2)}<small> m/s²</small></strong></div><div><span>物理模型</span><strong>刚体运动</strong></div></div>
-  </section>}>
+  return <SplashScreen ready>
     <div className="studio-home-body">
       <section className="studio-home-section" id="domains" aria-labelledby="home-domains-title">
         <div className="studio-home-heading"><div><p className="home-section-kicker">实验方向</p><h2 id="home-domains-title">从一个物理模型开始</h2></div><a href={newLab}>浏览实验模板 <ArrowRight size={16}/></a></div>

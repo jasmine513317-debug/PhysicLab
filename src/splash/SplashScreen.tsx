@@ -8,7 +8,7 @@ import './splash.css'
 
 export const startupSteps = ['应用资源', '物理核心', '实验环境'] as const
 
-export function SplashScreen({ completed=0, leaving=false, storageUnavailable=false, ready=false,heroContent,children }: {completed?: number; leaving?: boolean;storageUnavailable?:boolean;ready?:boolean;heroContent?:ReactNode;children?:ReactNode}) {
+export function SplashScreen({ completed=0, leaving=false, storageUnavailable=false, ready=false,children }: {completed?: number; leaving?: boolean;storageUnavailable?:boolean;ready?:boolean;children?:ReactNode}) {
   const canvas = useRef<HTMLCanvasElement>(null)
   const atmosphereMotion=useRef<HTMLDivElement>(null)
   const [planetFailed,setPlanetFailed]=useState(false)
@@ -48,7 +48,6 @@ export function SplashScreen({ completed=0, leaving=false, storageUnavailable=fa
               <a className="home-secondary-link" href="#domains">选择实验学科</a>
             </div>
           </div>
-          <div className="home-hero-product">{heroContent}</div>
         </div>
       </>:<div className="launch-brand">
         <div className="launch-wordmark"><Atom aria-hidden="true" strokeWidth={1.5}/><span>PhysicLab</span></div>

@@ -1,0 +1,268 @@
+/* Shared visual language for the home page, chooser, library and experiment workspaces. */
+:root {
+  --background: #0b1018;
+  --sidebar: #101722;
+  --panel: #141e2a;
+  --raised: #1a2735;
+  --hover: #203247;
+  --canvas: #0a111a;
+  --line: #283747;
+  --line-strong: #40566d;
+  --text: #eff5fb;
+  --soft: #c9d6e2;
+  --dim: #9eafc0;
+  --subtle: #778b9f;
+  --accent: #9bd9e8;
+  --accent-ink: #0b1b25;
+  --selected-bg: #243e52;
+  --selected-ink: #eaf8fc;
+  --selected-border: #4e8095;
+  --radius-sm: 7px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --control-height: 38px;
+  --control-height-sm: 32px;
+  --control-height-touch: 44px;
+  --icon-size: 38px;
+  --shadow-menu: 0 18px 54px #0008;
+  --motion-fast: 160ms;
+}
+
+html { scroll-behavior: smooth; }
+body { background: var(--background); }
+::selection { background: #336178; color: #f4fbff; }
+
+button:focus-visible, a:focus-visible, select:focus-visible, input:focus-visible,
+textarea:focus-visible, canvas:focus-visible {
+  outline-color: #9bd9e8;
+  outline-offset: 3px;
+}
+.button, .icon, .tool, .text-button, select, input, textarea {
+  transition: color 160ms ease, background-color 160ms ease, border-color 160ms ease,
+    box-shadow 160ms ease, transform 160ms ease;
+}
+.button { border-radius: 9px; font-weight: 620; }
+.button.primary { box-shadow: 0 5px 18px #9bd9e81b; }
+.button.primary:not(:disabled):hover { transform: translateY(-1px); }
+.icon, .tool { border-radius: 9px; }
+input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+textarea, select {
+  border-radius: 9px;
+  background-color: #0f1823;
+}
+input::placeholder, textarea::placeholder { color: #718499; }
+
+/* First screen: keep the original animated sky, with a clear single-column message. */
+.launch-home .launch { min-height: 620px; }
+.launch-home .home-hero-grid {
+  grid-template-columns: minmax(0, 1fr);
+  align-content: center;
+  width: min(1120px, calc(100% - clamp(48px, 11.2vw, 176px)));
+  padding-block: 46px 68px;
+}
+.launch-home .launch-brand {
+  max-width: 760px;
+  animation: home-copy-in 800ms cubic-bezier(.2,.65,.25,1) both;
+}
+.launch-home .launch-brand h1 { max-width: 720px; }
+.launch-home .home-hero-lead { max-width: 560px; }
+.launch-home .home-hero-actions { margin-top: 32px; }
+.launch-home .launch-space { background: radial-gradient(ellipse at 74% 53%, #173958 0%, #0c1b2d 36%, #080d16 78%); }
+@media (max-width: 900px) {
+  .launch-home .home-hero-grid { width: calc(100% - 48px); padding-block: 34px 44px; }
+}
+@media (max-width: 600px) {
+  .launch-home .launch { min-height: max(680px, 100svh); }
+  .launch-home .home-hero-grid { width: calc(100% - 36px); padding-block: 28px 34px; }
+  .launch-home .home-hero-actions { flex-wrap: wrap; gap: 12px 18px; margin-top: 22px; }
+}
+
+/* Main studio shell and persistent navigation. */
+.studio-shell { background: var(--background); }
+.studio-shell .app-sidebar {
+  background: linear-gradient(180deg, #121c28 0%, #0f1721 100%);
+  border-color: #263646;
+}
+.studio-shell .sidebar-brand-row { min-height: 62px; }
+.studio-shell .brand-mark {
+  color: #9bd9e8;
+  background: #152b39;
+  border-color: #3b6473;
+  border-radius: 10px;
+}
+.studio-shell .sidebar-kicker, .studio-shell .sidebar-nav-label,
+.studio-shell .sidebar-section-title, .studio-shell .sidebar-footer { color: #8399ad; }
+.studio-shell .sidebar-nav a {
+  min-height: 42px;
+  margin: 2px 8px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  color: #b0becc;
+  transition: background 160ms ease, color 160ms ease, border-color 160ms ease;
+}
+.studio-shell .sidebar-nav a:hover { color: #eff8fc; background: #1b2a39; }
+.studio-shell .sidebar-nav a.current {
+  color: #e7f8fc;
+  background: #19303d;
+  border-color: #305464;
+}
+.studio-shell .sidebar-nav a.current svg { color: #9bd9e8; }
+.studio-shell .sidebar-recent a {
+  border-radius: 8px;
+  transition: background 150ms ease, color 150ms ease;
+}
+.studio-shell .sidebar-recent a:hover { background: #1b2a39; }
+.studio-shell .studio-topbar {
+  background: #0c131ceF;
+  border-color: #263646;
+  backdrop-filter: blur(16px);
+}
+.studio-shell .studio-settings {
+  border-color: #40566d;
+  border-radius: 13px;
+  background: #172331;
+  box-shadow: 0 18px 54px #0009;
+}
+.studio-shell .sidebar-scrim { background: #03070dc4; }
+
+/* Page headers, library and experiment picker. */
+.studio-shell .paper { background: var(--background); }
+.studio-shell .paper .page-mast {
+  border-color: var(--line);
+  background: transparent;
+}
+.studio-shell .paper .page-kicker { color: #9bd9e8; }
+.studio-shell .paper .page-mast h1 { color: #eff5fb; }
+.studio-shell .paper .page-deck { max-width: 58ch; line-height: 1.75; }
+.studio-shell .paper .page-meta > div {
+  border-color: var(--line);
+  background: #111b27;
+  border-radius: 10px;
+}
+.studio-shell .library-bar {
+  align-items: center;
+  gap: 16px;
+  padding: 16px 0;
+  border-color: var(--line);
+}
+.studio-shell .library-bar-title h2 { letter-spacing: -.025em; }
+.studio-shell .studio-filters {
+  align-items: end;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #101923;
+}
+.studio-shell .studio-filters label { gap: 7px; }
+.studio-shell .studio-filters input, .studio-shell .studio-filters select { min-height: 38px; }
+.studio-shell .ledger-row {
+  border-color: var(--line);
+  transition: background 160ms ease, border-color 160ms ease;
+}
+.studio-shell .ledger-row:hover { background: #111c27; }
+.studio-shell .ledger-plate, .studio-shell .empty-library {
+  border-radius: 12px;
+  background: #101a25;
+  border-color: var(--line);
+}
+.studio-shell .ledger-plate:hover { border-color: #55748a; }
+.studio-shell .ledger-title { letter-spacing: -.02em; }
+.studio-shell .ledger-actions { gap: 6px; }
+.studio-shell .ledger-actions .icon:hover { border-color: var(--line-strong); }
+.studio-shell .error-banner {
+  border-radius: 10px;
+  padding: 12px 14px;
+}
+.studio-shell .chooser-triptych {
+  overflow: hidden;
+  border-radius: 16px;
+  border-color: var(--line);
+  background: #111a25;
+  box-shadow: 0 20px 54px #0002;
+}
+.studio-shell .chooser-column {
+  padding-inline: clamp(20px, 2.4vw, 34px);
+  border-color: #2a3948;
+  background-color: transparent;
+  transition: background-color 180ms ease, flex-grow 220ms ease;
+}
+.studio-shell .chooser-column:hover { background-color: #182635; }
+.studio-shell .chooser-column .chooser-enter { color: #d9edf4; }
+.studio-shell .chooser-search input { min-height: 40px; border-radius: 10px; }
+.studio-shell .chooser-band { border-color: var(--line); border-radius: 10px; }
+
+/* Physics views share a quiet frame while preserving each canvas and instrument. */
+.studio-shell .lab-top {
+  background: #111a25;
+  border-color: var(--line);
+}
+.studio-shell .lab-top::after { background: linear-gradient(90deg, #9bd9e800, #9bd9e824, #9bd9e800); }
+.studio-shell :is(.workbench, .spatial-workbench) { background: var(--canvas); }
+.studio-shell .inspector-wrap,
+.studio-shell :is(.geometry-settings, .astronomy-sidebar, .electric-sidebar, .builder-settings) {
+  border-color: var(--line-strong);
+  border-radius: 13px;
+  background: #121d29;
+  box-shadow: 0 16px 38px #0005;
+}
+.studio-shell .inspector { background: transparent; }
+.studio-shell .analysis-panel,
+.studio-shell .data-dock,
+.studio-shell .geometry-group,
+.studio-shell .astronomy-sidebar section,
+.studio-shell .electric-sidebar section,
+.studio-shell .builder-settings section {
+  border-color: var(--line);
+  border-radius: 10px;
+  background: #15212d;
+}
+.studio-shell :is(.geometry-workarea, .astronomy-workbench, .electric-workbench, .builder-layout) { gap: 12px; }
+.studio-shell :is(.geometry-toolbar, .geometry-caption, .astronomy-toolbar, .astronomy-status, .electric-toolbar, .spatial-controls) {
+  border-color: var(--line);
+  border-radius: 10px;
+  background: #131e2a;
+}
+.studio-shell .geometry-studio .page-mast { border-color: var(--line); }
+.studio-shell .geometry-stage,
+.studio-shell :is(.astronomy-viewport, .electric-viewport, .builder-stage) {
+  overflow: hidden;
+  border: 1px solid #2d4052;
+  border-radius: 13px;
+  background-color: #09121c;
+}
+.studio-shell :is(.geometry-tool, .astronomy-toolbar button, .electric-toolbar button, .spatial-controls button) {
+  border-radius: 8px;
+}
+.studio-shell :is(.geometry-tool[aria-pressed=true], .astronomy-toolbar button[aria-pressed=true], .electric-toolbar button[aria-pressed=true]) {
+  color: #dff5fb;
+  border-color: #4b7889;
+  background: #1a3442;
+}
+.studio-shell :is(.property-row, .inspector-row, .analysis-row) { border-color: #293948; }
+.studio-shell :is(.data-dock, .data-dock-dialog:modal) { border-color: var(--line-strong); }
+.studio-shell .data-dock-toggle:hover { background: #1b2a39; }
+.studio-shell .data-samples-scroll { border-color: var(--line); border-radius: 9px; }
+.studio-shell .data-samples-scroll thead th { background: #192635; }
+
+@media (max-width: 900px) {
+  .studio-shell .studio-topbar { min-height: 54px; }
+  .studio-shell .studio-topbar .icon { min-width: 42px; min-height: 42px; }
+  .studio-shell .library-bar { align-items: flex-start; flex-direction: column; }
+  .studio-shell .chooser-triptych { border-radius: 13px; }
+  .studio-shell .chooser-column { min-height: 250px; }
+}
+@media (max-width: 600px) {
+  .studio-shell .studio-filters { display: grid; grid-template-columns: minmax(0, 1fr); padding: 11px; }
+  .studio-shell .studio-filters label { align-items: start; flex-direction: column; }
+  .studio-shell .studio-filters :is(input, select) { width: 100%; max-width: none; }
+  .studio-shell .library-command { width: 100%; }
+  .studio-shell .library-command .button { flex: 1; }
+  .studio-shell .geometry-stage,
+  .studio-shell :is(.astronomy-viewport, .electric-viewport, .builder-stage) { border-radius: 10px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after { scroll-behavior: auto !important; }
+  .launch-home .launch-brand { animation: none; }
+}
