@@ -49,6 +49,19 @@ export function ExperimentChooser({groups}:{groups:readonly {domain:Domain;items
               <span className="chooser-figure" aria-hidden="true">{index}</span>
               <span className="chooser-code" aria-hidden="true">{code}</span>
             </span>
+            <span className={'chooser-scene chooser-scene-'+domain.id} aria-hidden="true">
+              {domain.id==='mechanics'?<svg viewBox="0 0 180 150" fill="none">
+                <path className="scene-axis" d="M18 128H164M28 139V16"/>
+                <path className="scene-trail" d="M30 121C52 119 57 57 88 48C119 39 127 87 158 25"/>
+                <circle className="scene-point" cx="88" cy="48" r="5"/><circle className="scene-point scene-point-end" cx="158" cy="25" r="3"/>
+              </svg>:domain.id==='electromagnetism'?<svg viewBox="0 0 180 150" fill="none">
+                <g className="scene-field"><ellipse cx="90" cy="76" rx="22" ry="13"/><ellipse cx="90" cy="76" rx="43" ry="25"/><ellipse cx="90" cy="76" rx="66" ry="39"/><ellipse cx="90" cy="76" rx="87" ry="52"/></g>
+                <circle className="scene-charge" cx="90" cy="76" r="11"/><path className="scene-plus" d="M90 70V82M84 76H96"/>
+              </svg>:<svg viewBox="0 0 180 150" fill="none">
+                <g className="scene-orbit"><ellipse cx="90" cy="76" rx="76" ry="29"/><ellipse cx="90" cy="76" rx="55" ry="18" transform="rotate(-28 90 76)"/><ellipse cx="90" cy="76" rx="38" ry="12" transform="rotate(34 90 76)"/></g>
+                <circle className="scene-star" cx="90" cy="76" r="8"/><circle className="scene-planet" cx="151" cy="57" r="4"/><circle className="scene-planet scene-planet-small" cx="64" cy="43" r="3"/>
+              </svg>}
+            </span>
             <span className="chooser-title"><span className="chooser-icon" aria-hidden="true"><Icon size={15}/></span>{domain.name}</span>
             <p className="chooser-desc">{domain.description}</p>
             <span className="chooser-note" aria-hidden="true">{note}</span>
@@ -83,7 +96,7 @@ export function ExperimentChooser({groups}:{groups:readonly {domain:Domain;items
         {visible.map(({id,name,items},index)=><details key={id+Boolean(keyword||level)} data-domain={id} open={keyword||level?true:undefined}>
           <summary><span className="chooser-detail-index" aria-hidden="true">{String(index+1).padStart(2,'0')}</span>{name}<span className="chooser-detail-count" aria-hidden="true">{String(items.length).padStart(2,'0')}</span></summary>
           <div className="chooser-detail-body">
-            <ul>{items.map(item=><li key={item.url}><a href={item.url}>{item.title}<ArrowUpRight size={11} aria-hidden="true"/></a></li>)}</ul>
+            <ul>{items.map((item,itemIndex)=><li key={item.url} style={{'--item-index':itemIndex} as CSSProperties}><a href={item.url}>{item.title}<ArrowUpRight size={11} aria-hidden="true"/></a></li>)}</ul>
           </div>
         </details>)}
       </div>
