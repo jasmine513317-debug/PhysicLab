@@ -13,6 +13,7 @@ export const spatialElectricModels=[
   ['electric-empty','空白电磁实验'],['accelerator','静电粒子加速器'],['hall','霍尔元件'],
   ['helix','磁场螺旋轨迹'],['electric','空间电偶极子'],['induction','空间电磁感应'],
   ['selector','速度选择器'],['electric-balance','带电粒子重力平衡'],
+  ['dc','串并联直流电路'],
 ] as const
 
 export function astronomyScene():SpatialScene {
@@ -68,6 +69,7 @@ export function spatialPreset(name:string): SpatialScene {
   const a=spatialObject()
   const electricBench={...template,gravity:[0,0,0] as Vec3,collisions:false}
   if(name==='electric-empty')return {...electricBench,title:'三维电磁实验'}
+  if(name==='dc')return {...electricBench,title:'串并联直流电路',dc:{voltage:6,first:10,second:20,wiring:'series',closed:true}}
   if(name==='hall')return {...electricBench,title:'三维霍尔元件',hall:{current:.02,field:.5,density:1e22,thickness:.0001,carrier:'electron'}}
   if(name==='accelerator')return {...electricBench,title:'三维静电粒子加速器',electric:[3,0,0],electricGap:3,
     bodies:[{...a,name:'带电粒子',position:[0,2,0],velocity:[1,0,.2],radius:.13,charge:1}]}

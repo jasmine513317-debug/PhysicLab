@@ -1,12 +1,28 @@
 import { z } from 'zod'
 import { appUrl } from './routes'
 import { SOLAR_GRAVITY } from './astronomy'
+import { circuitSettings,opticsSettings,tackleSettings } from './schoolBuilders'
 
 const header={version:z.literal(1),id:z.string().min(1),title:z.string().trim().min(1).max(100),createdAt:z.iso.datetime(),updatedAt:z.iso.datetime()}
 const range=(min:number,max:number)=>z.number().min(min).max(max)
 const orbitBody=z.object({mass:range(1e-15,10),x:range(-20,20),y:range(-20,20),vx:range(-100,100),vy:range(-100,100)})
 const triple=z.tuple([orbitBody,orbitBody,orbitBody])
 export const extendedSchema=z.discriminatedUnion('extension',[
+  z.object({...header,domain:z.literal('electromagnetism'),extension:z.literal('circuit-builder'),settings:circuitSettings}),
+  z.object({...header,domain:z.literal('mechanics'),extension:z.literal('optics-builder'),settings:opticsSettings}),
+  z.object({...header,domain:z.literal('mechanics'),extension:z.literal('pulley-builder'),settings:tackleSettings}),
+  z.object({...header,domain:z.literal('mechanics'),extension:z.literal('thin-lens'),settings:z.object({
+    focus:range(.1,2),distance:range(.05,8),height:range(.03,.5),
+  })}),
+  z.object({...header,domain:z.literal('mechanics'),extension:z.literal('pulley'),settings:z.object({
+    left:range(.1,20),right:range(.1,20),gravity:range(0,20),
+  })}),
+  z.object({...header,domain:z.literal('mechanics'),extension:z.literal('lever'),settings:z.object({
+    left:range(.1,20),right:range(.1,20),armLeft:range(.1,2),armRight:range(.1,2),gravity:range(0,20),
+  })}),
+  z.object({...header,domain:z.literal('mechanics'),extension:z.literal('buoyancy'),settings:z.object({
+    density:range(100,5000),blockDensity:range(100,5000),side:range(.05,.5),depth:range(0,1),gravity:range(0,20),drag:range(0,20),
+  })}),
   z.object({...header,domain:z.literal('mechanics'),extension:z.literal('pendulum'),settings:z.object({
     length:range(.05,30),mass:range(.001,1000),gravity:range(0,100),angle:range(-179,179),angularSpeed:range(-30,30),
   })}),
@@ -45,8 +61,18 @@ export type InductionSettings=Extract<ExtendedExperiment,{extension:'induction'}
 export type GravityExperiment=Extract<ExtendedExperiment,{extension:'three-body'|'gravity-assist'}>
 export type GravityBody=z.infer<typeof orbitBody>
 export type Extension=ExtendedExperiment['extension']
+export type BuilderScene=Extract<ExtendedExperiment,{extension:'circuit-builder'|'optics-builder'|'pulley-builder'}>
+export type StandardScene=Exclude<ExtendedExperiment,BuilderScene>
+export type StandardExtension=StandardScene['extension']
 
 export const extendedTemplates=[
+  {id:'circuit-builder',domain:'electromagnetism',title:'三维自由接线',description:'用电源、开关、电阻、灯泡和电表搭建直流电路。'},
+  {id:'optics-builder',domain:'mechanics',title:'光路搭建与双缝干涉',description:'布置透镜、光阑和光屏，或测量双缝条纹。'},
+  {id:'pulley-builder',domain:'mechanics',title:'组合滑轮组',description:'改变固定端与动滑轮数量，观察承重绳段和省力比。'},
+  {id:'thin-lens',domain:'mechanics',title:'凸透镜成像',description:'调整焦距和物距，观察实像、虚像和放大率。'},
+  {id:'pulley',domain:'mechanics',title:'定滑轮与双挂重',description:'用轻绳连接两侧挂重，比较张力和加速度。'},
+  {id:'lever',domain:'mechanics',title:'轻杆杠杆平衡',description:'改变挂重和力臂，比较支点两侧的力矩。'},
+  {id:'buoyancy',domain:'mechanics',title:'浮力与浮沉',description:'改变液体密度和方块密度，观察浸没体积和合力。'},
   {id:'pendulum',domain:'mechanics',title:'单摆',description:'比较摆长、重力和振幅如何影响周期。'},
   {id:'particle',domain:'electromagnetism',title:'带电粒子运动',description:'观察均匀电场和磁场如何改变粒子的运动。'},
   {id:'hall',domain:'electromagnetism',title:'霍尔元件',description:'改变磁场、电流和载流子，测量横向电压。'},
@@ -77,6 +103,16 @@ export function createExtendedExperiment(extension:Extension,variant?:string|nul
   const title=extendedTemplates.find(template=>template.id===extension)!.title
   const header={version:1 as const,id:crypto.randomUUID(),title,createdAt:now,updatedAt:now}
   switch(extension) {
+    case 'circuit-builder':return {...header,domain:'electromagnetism',extension,settings:{parts:[],wires:[]}}
+    case 'optics-builder':return {...header,domain:'mechanics',extension,settings:{distance:2,height:.15,elements:[
+      {id:crypto.randomUUID(),kind:'convex',x:.1,size:.65,focus:1},
+      {id:crypto.randomUUID(),kind:'screen',x:2,size:.8,focus:1},
+    ],wavelength:550,slitGap:.3,slitWidth:.03,screenDistance:1}}
+    case 'pulley-builder':return {...header,domain:'mechanics',extension,settings:{load:3,effort:1.4,gravity:9.81,moving:1,anchor:'fixed'}}
+    case 'thin-lens':return {...header,domain:'mechanics',extension,settings:{focus:.8,distance:1.5,height:.26}}
+    case 'pulley':return {...header,domain:'mechanics',extension,settings:{left:1,right:1.4,gravity:9.81}}
+    case 'lever':return {...header,domain:'mechanics',extension,settings:{left:1,right:2,armLeft:1.2,armRight:.6,gravity:9.81}}
+    case 'buoyancy':return {...header,domain:'mechanics',extension,settings:{density:1000,blockDensity:700,side:.24,depth:.3,gravity:9.81,drag:3}}
     case 'pendulum':return {...header,domain:'mechanics',extension,settings:{length:1,mass:1,gravity:9.81,angle:20,angularSpeed:0}}
     case 'particle':{
       const settings:ParticleSettings={mass:1,charge:1,ex:0,ey:0,bz:2,vx:3,vy:0,gravity:0,gap:0}

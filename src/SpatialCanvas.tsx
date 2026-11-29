@@ -6,6 +6,7 @@ import { vectorsAt,type VectorView } from './spatialVectors'
 import { kerrDisk,weakFieldRay } from './blackHolePhysics'
 import { horizonRadius } from './celestialPhysics'
 import { hallVoltage } from './extended-physics'
+import { box,partMesh,shadedColor,type Face } from './circuitGeometry'
 
 const meshes=new WeakMap<SpatialGeometry,ReturnType<typeof spatialMesh>>()
 
@@ -129,6 +130,18 @@ export function SpatialCanvas({engine,camera,setCamera,cameraDrag,selected,selec
       }
     }
     const project=projection(camera,width,height)
+    function apparatusFaces(faces:Face[]) {
+      const visible=faces.flatMap(face=>{
+        const points=face.vertices.map(project)
+        if(!points.every((p):p is Screen=>Boolean(p)))return []
+        return [{color:shadedColor(face.color,face.vertices),points,depth:points.reduce((sum,p)=>sum+p.depth,0)/points.length}]
+      }).sort((a,b)=>b.depth-a.depth)
+      for(const {points,color} of visible){
+        ctx!.beginPath()
+        points.forEach((p,i)=>i?ctx!.lineTo(p.x,p.y):ctx!.moveTo(p.x,p.y))
+        ctx!.closePath();ctx!.fillStyle=color;ctx!.fill()
+      }
+    }
     function segment(a:Vec3,b:Vec3,color:string,dash:number[]=[]) {
       const start=project(a),end=project(b)
       if(!start||!end)return
@@ -175,17 +188,61 @@ export function SpatialCanvas({engine,camera,setCamera,cameraDrag,selected,selec
       ctx.globalAlpha=1
     }
     for(const path of fieldLines??[])curve(path,'#9cb9df72')
+    if(engine.scene.dc) {
+      const {closed,wiring}=engine.scene.dc
+      const wire=closed?'#9acde9':'#8092b0'
+      const drawRail=(z:number,centers:number[])=>{
+        let from=-2
+        for(const center of centers){segment([from,2,z],[center-.35,2,z],wire);from=center+.35}
+        segment([from,2,z],[2,2,z],wire)
+      }
+      const faces:Face[]=[]
+      const component=(kind:'battery'|'resistor'|'switch',x:number,z:number,scale:number)=>{
+        for(const face of partMesh(kind,closed,false))faces.push({...face,vertices:face.vertices.map(([px,y,pz])=>[x+px*scale,2+y*scale,z+pz*scale])})
+      }
+      const resistor=(x:number,z:number,label:string)=>{
+        component('resistor',x,z,.48)
+        const tag=project([x,2.22,z]);if(tag){ctx.fillStyle='#f0bf8b';ctx.fillText(label,tag.x,tag.y)}
+      }
+      const branches=wiring==='parallel'?[0,1]:[0]
+      for(const z of branches)drawRail(z,wiring==='series'?[-.75,.75]:[0])
+      const lastBranch=wiring==='parallel'?1:0
+      curve([[-1.03,2,-1],[-2,2,-1],[-2,2,lastBranch]],wire)
+      segment([-.77,2,-1],[.3,2,-1],wire)
+      curve([[1.02,2,-1],[2,2,-1],[2,2,lastBranch]],wire)
+      segment([-1.03,2,-1.22],[-1.03,2,-.78],'#c7ddfa')
+      segment([-.77,2,-1.13],[-.77,2,-.87],'#c7ddfa')
+      segment([.3,2,-1],[1.02,closed?2:2.32,-1],wire)
+      for(const [x,text] of [[-.9,'电源'],[.65,'开关']] as const){
+        const tag=project([x,2.12,-1.3])
+        if(tag){ctx.fillStyle='#dfedf9';ctx.fillText(text,tag.x,tag.y)}
+      }
+      resistor(wiring==='series'?-.75:0,0,'R₁')
+      resistor(wiring==='series'?.75:0,wiring==='series'?0:1,'R₂')
+      component('battery',-.9,-1,.21)
+      apparatusFaces(faces)
+    }
     if(engine.scene.electricGap!==undefined) {
       const gap=engine.scene.electricGap
-      for(const x of [0,gap])curve([[x,1,-1],[x,3,-1],[x,3,1],[x,1,1],[x,1,-1]],'#84a9e9')
+      const faces:Face[]=[]
+      const thickness=Math.min(.13,gap*.08)
+      for(const x of [0,gap]){
+        for(const y of [1,3])box(faces,[x,y,0],[thickness,.17,2.19],'#6a8fae')
+        for(const z of [-1,1])box(faces,[x,2,z],[thickness,1.85,.17],'#6a8fae')
+      }
+      apparatusFaces(faces)
       for(const y of [1,3])for(const z of [-1,1])segment([0,y,z],[gap,y,z],'#84a9e973',[4,4])
       arrow([gap/2,2,0],engine.scene.electric,.8/Math.max(1,length(engine.scene.electric)),'#adc8ff','E')
     }
     if(engine.scene.hall) {
       const settings=engine.scene.hall
-      const face=(y:number):Vec3[]=>[[-2,y,-1],[2,y,-1],[2,y,1],[-2,y,1],[-2,y,-1]]
-      for(const y of [1.9,2.1])curve(face(y),'#8ca7d4')
-      for(const x of [-2,2])for(const z of [-1,1])segment([x,1.9,z],[x,2.1,z],'#8ca7d4')
+      const faces:Face[]=[]
+      box(faces,[0,2,0],[4,.2,2],'#537fa8')
+      for(const side of [-1,1]){
+        box(faces,[side*1.91,2.11,0],[.28,.09,1.74],'#af9270')
+        box(faces,[0,2.11,side*.96],[.42,.09,.22],'#d2a777')
+      }
+      apparatusFaces(faces)
       arrow([0,2.1,0],[settings.current,0,0],1.2/Math.max(.001,Math.abs(settings.current)),'#b0cef9','I')
       arrow([0,2.1,0],[0,settings.field,0],1.3/Math.max(.01,Math.abs(settings.field)),'#ddbcfa','B')
       const voltage=hallVoltage(settings)

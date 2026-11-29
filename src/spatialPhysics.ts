@@ -36,6 +36,8 @@ export const spatialSceneSchema=z.object({
   version:z.literal(1),dimension:z.literal(3),title:z.string().min(1).max(100),
   bodies:z.array(spatialBodySchema).max(60),gravity:vector,electric:vector,magnetic:vector,
   electricGap:z.number().positive().max(10000).optional(),
+  dc:z.object({voltage:z.number().min(0).max(24),first:z.number().min(1).max(10000),second:z.number().min(1).max(10000),
+    wiring:z.enum(['series','parallel']),closed:z.boolean()}).optional(),
   hall:z.object({current:z.number().min(-5).max(5),field:z.number().min(-10).max(10),density:z.number().min(1e19).max(1e30),
     thickness:z.number().min(.000001).max(.05),carrier:z.enum(['electron','hole'])}).optional(),
   mutualGravity:z.boolean(),ground:z.boolean(),collisions:z.boolean(),

@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import type { ExtendedSimulation } from './extended-physics'
 import type { Point } from './model'
+import { thinLens } from './schoolMechanics'
 
 function render(ctx:CanvasRenderingContext2D,width:number,height:number,engine:ExtendedSimulation,planetFrame:boolean,axisMode:string,offset:Point,bodyIndex:number,view:Point,trails:boolean) {
   const {scene,current}=engine
@@ -24,6 +25,73 @@ function render(ctx:CanvasRenderingContext2D,width:number,height:number,engine:E
     }
     line([[0,y],[width,y]],'#54545e');line([[x,0],[x,height]],'#54545e')
     dot(x,y,3,'#c5c8d3')
+  }
+  if(scene.extension==='thin-lens') {
+    const {focus,distance,height:objectHeight}=scene.settings
+    const image=thinLens(scene.settings)
+    const span=Math.max(distance,focus,Math.min(Math.abs(image?.image??0),3*Math.max(focus,distance)))*1.15
+    const originX=width/2+view.x,originY=height/2+view.y
+    const scale=Math.min(width/(2*span),height*.32/Math.max(objectHeight,.24))
+    const point=(x:number,y:number):[number,number]=>[originX+x*scale,originY-y*scale]
+    const arrow=(x:number,y:number,color:string)=>{
+      const tip=point(x,y),end=Math.sign(y)*6
+      line([point(x,0),tip],color,2)
+      line([[tip[0]-4,tip[1]+end],tip,[tip[0]+4,tip[1]+end]],color,2)
+    }
+    line([[0,originY],[width,originY]],grid)
+    line([[originX,originY-height*.4],[originX,originY+height*.4]],accent,2)
+    for(const x of [-focus,focus]){
+      dot(...point(x,0),3,white)
+      label(...point(x,-14/scale),'F')
+    }
+    const object=point(-distance,objectHeight)
+    const rayEnd=Math.max(span,(width-originX)/scale)
+    const rays=[{intercept:objectHeight,slope:-objectHeight/focus,color:'#ffd097'},{intercept:0,slope:-objectHeight/distance,color:'#90ccff'}]
+    for(const {intercept,slope,color} of rays){
+      const lens=point(0,intercept)
+      line([object,lens,point(rayEnd,intercept+slope*rayEnd)],color,1.5)
+      if(image&&image.image<0){
+        ctx.setLineDash([5,4])
+        const left=Math.max(image.image,-originX/scale)
+        line([lens,point(left,intercept+slope*left)],color,1)
+        ctx.setLineDash([])
+      }
+    }
+    arrow(-distance,objectHeight,white)
+    if(image&&Math.abs(image.image)<=span&&Math.abs(image.imageHeight)*scale<height*.45)arrow(image.image,image.imageHeight,'#f2c38b')
+    return
+  }
+  if(scene.extension==='pulley'||scene.extension==='lever'||scene.extension==='buoyancy') {
+    const x=width/2+view.x,y=height*.35+view.y,scale=Math.min(width,height)*.19
+    const history=engine.history.slice(-400).concat(current)
+    if(scene.extension==='pulley') {
+      const radius=scale*.36
+      const weight=(offset:number,side:number):[number,number]=>[x+side*radius,y+scale*(1.35+side*offset)]
+      for(const side of [-1,1]){
+        if(trails)line(history.map(sample=>{const [px,py]=weight(sample.y,side);return [px+side*12,py]}),accent+'88')
+        const [px,py]=weight(current.y,side)
+        line([[px,y],[px,py]],white,2)
+        ctx.fillStyle=side<0?accent:'#f2c38b';ctx.fillRect(px-12,py,24,23)
+      }
+      ctx.beginPath();ctx.arc(x,y,radius,0,2*Math.PI);ctx.strokeStyle=white;ctx.stroke();dot(x,y,4,accent)
+    } else if(scene.extension==='lever') {
+      const endpoint=(angle:number,length:number):[number,number]=>[x+Math.cos(angle)*length*scale,y-Math.sin(angle)*length*scale]
+      const arms=[-scene.settings.armLeft,scene.settings.armRight]
+      for(const arm of arms)if(trails)line(history.map(sample=>endpoint(sample.angle,arm)),accent+'88')
+      const points=arms.map(arm=>endpoint(current.angle,arm))
+      line(points,white,3);dot(...points[0],8,accent);dot(...points[1],8,'#f2c38b');dot(x,y,5,white)
+      line([[x-12,y+22],[x,y+2],[x+12,y+22]],'#8592a9',2)
+    } else {
+      const pixelsPerMeter=Math.min(scale*2,(height*.57)/(1.6+scene.settings.side/2))
+      const size=scene.settings.side*pixelsPerMeter
+      const block=(height:number)=>y-height*pixelsPerMeter
+      ctx.fillStyle='#23689444';ctx.fillRect(x-scale*1.5,y,scale*3,(1.6+scene.settings.side/2)*pixelsPerMeter)
+      line([[x-scale*1.5,y],[x+scale*1.5,y]],'#79bfec')
+      if(trails)line(history.map(sample=>[x+size*.68,block(sample.y)]),accent)
+      ctx.fillStyle='#f2c38b';ctx.fillRect(x-size/2,block(current.y)-size/2,size,size)
+      label(x-scale*1.5,y-13,'液面',accent)
+    }
+    return
   }
   if(current.doublePendulum&&scene.extension==='double-pendulum') {
     const pivot:[number,number]=[width/2+view.x,height/2+view.y]
@@ -207,10 +275,11 @@ export function ExtendedCanvas({engine,revision,planetFrame}:{engine:ExtendedSim
     const observer=new ResizeObserver(draw);observer.observe(element.current!)
     return ()=>observer.disconnect()
   },[])
-  const schematic=['rc','induction','hall'].includes(engine.scene.extension)
+  const schematic=['rc','induction','hall','thin-lens'].includes(engine.scene.extension)
+  const usesAxes=!schematic&&!['pulley','lever','buoyancy'].includes(engine.scene.extension)
   return <>
     <div className="orbit-axis-control observation-controls">
-      {!schematic&&<select aria-label="扩展实验坐标参考" value={axisMode} onChange={event=>setAxisMode(event.target.value)}>
+      {usesAxes&&<select aria-label="扩展实验坐标参考" value={axisMode} onChange={event=>setAxisMode(event.target.value)}>
         <option value="world">默认原点</option><option value="manual">拖动坐标原点</option><option value="body">坐标跟随物体</option>
       </select>}
       {multi&&axisMode==='body'&&<select aria-label="跟随目标" value={bodyIndex} onChange={event=>setBodyIndex(+event.target.value)}>
@@ -224,7 +293,7 @@ export function ExtendedCanvas({engine,revision,planetFrame}:{engine:ExtendedSim
     <canvas ref={element} className="astronomy-canvas" aria-label="扩展实验画布" onPointerDown={event=>{
       if(drag.current||event.button!==0&&event.button!==1)return
       event.preventDefault()
-      const origin=!schematic&&axisMode==='manual'&&event.button===0&&!event.shiftKey
+      const origin=usesAxes&&axisMode==='manual'&&event.button===0&&!event.shiftKey
       drag.current={pointer:event.pointerId,x:event.clientX,y:event.clientY,offset:origin?offset:pan,origin}
       event.currentTarget.setPointerCapture(event.pointerId)
     }} onPointerMove={event=>{

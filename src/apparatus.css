@@ -1,0 +1,7 @@
+.apparatus {background:#0b131e;min-width:0}
+.apparatus-tools {display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:8px 10px;background:var(--panel);border-bottom:1px solid var(--line)}
+.apparatus-tools button[aria-pressed=true] {border-color:var(--selected-border);color:var(--selected-ink);background:var(--selected-bg)}
+.apparatus svg {display:block;width:100%;height:clamp(235px,42vh,500px);touch-action:none;cursor:grab}
+.apparatus svg:active {cursor:grabbing}
+.apparatus text {fill:#e7effa;font:500 16px system-ui,sans-serif;paint-order:stroke;stroke:#0b131e;stroke-width:3px;stroke-linejoin:round;pointer-events:none}
+@media (max-width:760px){.apparatus-tools .button{min-height:44px}.apparatus svg{height:clamp(200px,36vh,330px)}}

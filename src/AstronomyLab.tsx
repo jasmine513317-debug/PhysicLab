@@ -11,6 +11,8 @@ import { extendedTemplates, extensionUrl } from './extended-experiments'
 import { ExperimentData } from './ExperimentData'
 import { formatNumber } from './numberFormat'
 import { runSimulationFrames } from './simulation'
+import { ApparatusViewport } from './ApparatusViewport'
+import { orbitModel } from './workbenchModels'
 import './astronomy.css'
 
 const layerLabels={reference:'理论轨道',trails:'运行轨迹',center:'质心与间距',velocity:'速度与引力矢量',apsides:'近心点与远心点',sweeps:'扫过面积'} as const
@@ -130,6 +132,7 @@ function AstronomyEditor({initial,initiallySaved,active,updateSavedAddress}:{ini
   const [speed,setSpeed]=useState(1)
   const [zoom,setZoom]=useState(1)
   const [viewMode,setViewMode]=useState<AstronomyViewMode>('overview')
+  const [modelView,setModelView]=useState(false)
   const [history,setHistory]=useState<{past:AstronomyExperiment[];future:AstronomyExperiment[]}>({past:[],future:[]})
   const [fitRevision,setFitRevision]=useState(0)
   const [followBackground,setFollowBackground]=useState(true)
@@ -351,8 +354,10 @@ function AstronomyEditor({initial,initiallySaved,active,updateSavedAddress}:{ini
             <label>观察视角 <select aria-label="观察视角" value={viewMode} onChange={event=>fitView(event.target.value as AstronomyViewMode)}>
               <option value="overview">系统全景</option><option value="follow" disabled={!selectedLive}>跟随选中天体</option>{earthMoon&&<option value="earth-moon">地月近景</option>}
             </select></label>
-            <span>{running?'运行中 · 拖动天体会自动暂停':'已暂停 · 拖动天体改变位置；虚线可调整双体轨道'}</span>
+            <button className="button compact" aria-pressed={modelView} onClick={()=>setModelView(!modelView)}>{modelView?'返回轨道编辑':'立体观察'}</button>
+            {!modelView&&<span>{running?'运行中 · 拖动天体会自动暂停':'已暂停 · 拖动天体改变位置；虚线可调整双体轨道'}</span>}
           </div>
+          {modelView?<ApparatusViewport label="天体轨道三维模型" model={orbitModel(liveBodies,scene.layers.trails?(system?.history.slice(-140).map(s=>s.positions)??orbit?.history.slice(-140).map(s=>orbitBodies(orbit,s).map(b=>b.position))??[]):[])}/>:
           <div className="astronomy-viewport stage-bezel">
             <OrbitCanvas scene={scene} orbit={orbit} selected={selected} setSelected={setSelected} zoom={zoom} revision={revision} liveBodies={liveBodies} system={system} editBodies={editBodies} scaleOrbit={scaleOrbit} pause={()=>setRunning(false)} followBackground={followBackground} running={running} active={active} fitRevision={fitRevision} viewMode={viewMode}/>
             {!simulation&&<p className="astronomy-canvas-note">{result.error||systemResult.error||'添加至少两个天体以运行轨道。'}</p>}
@@ -362,6 +367,7 @@ function AstronomyEditor({initial,initiallySaved,active,updateSavedAddress}:{ini
               <button className="icon framed" aria-label="重置轨道视图" title="恢复系统全景" onClick={()=>fitView()}><RotateCcw size={16}/></button>
             </div>
           </div>
+          }
           <div className="astronomy-status"><span>模拟时间 <output aria-label="轨道模拟天数">{format((system?.time??orbit?.current.time??0)*365.25,1)} 天</output> · <output aria-label="轨道模拟时间">{format(system?.time??orbit?.current.time??0,6)} 年</output></span>
             {simulation&&<span title="目标播放速率；近距离相遇时可能因积分计算量降低">1 秒 ≈ {format(simulation.playbackRate*speed*365.25,1)} 天</span>}
             {simulation&&<details className="astronomy-status-details"><summary>积分信息</summary><span>积分步长 {format(simulation.dt,7)} 年</span><span>{system?'按最近距离动态缩小步长':'固定步长数值积分'}</span></details>}

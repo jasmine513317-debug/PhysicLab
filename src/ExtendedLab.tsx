@@ -3,18 +3,26 @@ import { runFixedSolver } from './simulation'
 import { ExperimentData,type Variable } from './ExperimentData'
 import { Download, Pause, Play, RotateCcw, Save, StepForward } from 'lucide-react'
 import { CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
-import { createExtendedExperiment, extendedSchema, extendedTemplates, extensionUrl, particleTemplates,particleTemplateUrl,type ExtendedExperiment, type Extension, type GravityBody } from './extended-experiments'
+import { createExtendedExperiment, extendedSchema, extendedTemplates, extensionUrl, particleTemplates,particleTemplateUrl,type ExtendedExperiment,type StandardScene,type StandardExtension,type Extension, type GravityBody } from './extended-experiments'
+import { BuilderLab } from './BuilderLab'
 import { ExtendedSimulation, extendedCsv, pendulumPeriods } from './extended-physics'
 import { ExtendedCanvas } from './ExtendedCanvas'
+import { ApparatusViewport } from './ApparatusViewport'
+import { extendedApparatus } from './extendedApparatus'
 import { loadExtended, saveExtended } from './repository'
 import { downloadText } from './download'
 import { appUrl } from './routes'
 import { formatNumber } from './numberFormat'
 import './astronomy.css'
 import './extended.css'
+import { buoyancyValues,leverValues,pulleyValues,thinLens } from './schoolMechanics'
 
 type Field=readonly [key:string,label:string,unit:string,min:number,max:number]
-const fields:Record<Extension,readonly Field[]>={
+const fields:Record<StandardExtension,readonly Field[]>={
+  'thin-lens':[['focus','焦距','m',.1,2],['distance','物距','m',.05,8],['height','物高','m',.03,.5]],
+  pulley:[['left','左侧质量','kg',.1,20],['right','右侧质量','kg',.1,20],['gravity','重力加速度','m/s²',0,20]],
+  lever:[['left','左侧质量','kg',.1,20],['right','右侧质量','kg',.1,20],['armLeft','左力臂','m',.1,2],['armRight','右力臂','m',.1,2],['gravity','重力加速度','m/s²',0,20]],
+  buoyancy:[['density','液体密度','kg/m³',100,5000],['blockDensity','方块密度','kg/m³',100,5000],['side','方块边长','m',.05,.5],['depth','初始中心深度','m',0,1],['gravity','重力加速度','m/s²',0,20],['drag','线性阻力系数','kg/s',0,20]],
   pendulum:[['length','摆长','m',.05,30],['mass','摆球质量','kg',.001,1000],['gravity','重力加速度','m/s²',0,100],['angle','初始角度','°',-179,179],['angularSpeed','初始角速度','rad/s',-30,30]],
   particle:[['mass','粒子质量','kg',1e-32,100],['charge','电荷量','C',-10,10],['ex','电场 X','V/m',-100,100],['ey','电场 Y','V/m',-100,100],['bz','磁场 Z','T',-10,10],['vx','初速度 X','m/s',-1e7,1e7],['vy','初速度 Y','m/s',-1e7,1e7],
     ['gap','轴向加速区长度','m',0,100],['gravity','向下重力加速度','m/s²',0,100]],
@@ -32,7 +40,11 @@ const bodyFields=[
   ['mass','质量','M☉',1e-15,10],['x','位置 X','AU',-20,20],['y','位置 Y','AU',-20,20],
   ['vx','初速度 X','AU/年',-100,100],['vy','初速度 Y','AU/年',-100,100],
 ] as const satisfies readonly (Field & readonly [keyof GravityBody,string,string,number,number])[]
-const descriptions:Record<Extension,string>={
+const descriptions:Record<StandardExtension,string>={
+  'thin-lens':'近轴薄透镜模型。虚像由折射光线的反向延长线确定。物体位于焦点时，出射光平行。',
+  pulley:'两侧挂重通过不可伸长的轻绳绕过理想定滑轮。左侧向上为位移正方向。',
+  lever:'轻质刚杆绕固定支点转动，两端挂重作为质点。平衡时两侧重力矩大小相同。',
+  buoyancy:'保持方块竖直，根据排开液体的体积计算浮力，阻力采用线性近似。水面高度固定。',
   pendulum:'理想点质量摆。周期测量取同方向经过最低点的时间间隔。',
   particle:'二维非相对论模型，叠加洛伦兹力与重力。设定加速区长度后，轴向电场仅在该区间作用。长度为零表示均匀轴向电场。',
   hall:'单一载流子、均匀磁场的稳态霍尔模型。切换电子与空穴可比较横向电压的极性。',
@@ -66,6 +78,23 @@ function FieldInput({field,value,change}:{field:Field;value:number;change:(value
 function readings(engine:ExtendedSimulation):[string,string][] {
   const {scene,current}=engine
   switch(scene.extension) {
+    case 'thin-lens':{
+      const value=thinLens(scene.settings)
+      return [['成像类型',!value?'出射光平行':value.image>0?'倒立实像':'正立虚像'],['像距',value?number(value.image)+' m':'无穷远'],['放大率',number(value?.magnification)]]
+    }
+    case 'pulley':{
+      const value=pulleyValues(scene.settings)
+      return [['左侧向上加速度',number(value.acceleration)+' m/s²'],['轻绳张力',number(value.tension)+' N'],['左侧位移',number(current.y)+' m']]
+    }
+    case 'lever':{
+      const value=leverValues(scene.settings,current.angle)
+      return [['左侧力矩',number(value.leftTorque)+' N·m'],['右侧力矩',number(value.rightTorque)+' N·m'],['合力矩',number(value.leftTorque-value.rightTorque)+' N·m']]
+    }
+    case 'buoyancy':{
+      const value=buoyancyValues(scene.settings,current.y)
+      const weight=value.mass*scene.settings.gravity
+      return [['排液体积',number(value.volume)+' m³'],['浮力',number(value.force)+' N'],['重力',number(weight)+' N'],['合力（向上为正）',number(value.force-weight-scene.settings.drag*current.vy)+' N']]
+    }
     case 'pendulum': {
       const periods=pendulumPeriods(scene.settings)
       return [['实测摆动周期',number(engine.measuredPeriod)+' s'],['小角度周期',number(periods.smallAngle)+' s'],
@@ -111,7 +140,10 @@ function readings(engine:ExtendedSimulation):[string,string][] {
 }
 
 type Series=readonly [dataKey:string,name:string,axis?:'right']
-const charts:Record<Extension,{title:string;series:readonly Series[]}>={
+const charts:Record<Exclude<StandardExtension,'thin-lens'>,{title:string;series:readonly Series[]}>={
+  pulley:{title:'左侧挂重位移',series:[['y','位移（m）']]},
+  lever:{title:'杆的转角',series:[['angleDeg','转角（°）']]},
+  buoyancy:{title:'方块中心高度',series:[['y','相对水面高度（m）']]},
   pendulum:{title:'摆角随时间变化',series:[['angleDeg','摆角（°）']]},
   particle:{title:'速度分量随时间变化',series:[['vx','X 速度（m/s）'],['vy','Y 速度（m/s）']]},
   hall:{title:'霍尔电压',series:[['voltage','横向电压（V）']]},
@@ -124,6 +156,7 @@ const charts:Record<Extension,{title:string;series:readonly Series[]}>={
 
 function SampleChart({engine}:{engine:ExtendedSimulation}) {
   const [variables,setVariables]=useState(false)
+  if(engine.scene.extension==='thin-lens')return null
   const chart=charts[engine.scene.extension],unit=engine.gravity?' 年':' s'
   const history=engine.history.at(-1)===engine.current?engine.history:[...engine.history,engine.current]
   const stride=Math.max(1,Math.ceil(history.length/500))
@@ -192,10 +225,12 @@ export function ExtendedLab({search,extension,active,updateSavedAddress}:{search
     return ()=>{mounted=false}
   },[extension,id,variant])
   if(!scene)return <main className="page-width library">{error?<p role="alert" className="error-banner">{error}</p>:<p className="muted">正在打开实验…</p>}</main>
+  if(scene.extension==='circuit-builder'||scene.extension==='optics-builder'||scene.extension==='pulley-builder')
+    return <BuilderLab key={scene.id} initial={scene} updateSavedAddress={updateSavedAddress}/>
   return <Editor initial={scene} initiallySaved={Boolean(id)} active={active} updateSavedAddress={updateSavedAddress}/>
 }
 
-function Editor({initial,initiallySaved,active,updateSavedAddress}:{initial:ExtendedExperiment;initiallySaved:boolean;active:boolean;updateSavedAddress:(id:string)=>void}) {
+function Editor({initial,initiallySaved,active,updateSavedAddress}:{initial:StandardScene;initiallySaved:boolean;active:boolean;updateSavedAddress:(id:string)=>void}) {
   const [scene,setScene]=useState(initial)
   const [saved,setSaved]=useState(initiallySaved?initial:undefined)
   const [saving,setSaving]=useState(false)
@@ -205,6 +240,8 @@ function Editor({initial,initiallySaved,active,updateSavedAddress}:{initial:Exte
   const [generation,reset]=useState(0)
   const [revision,redraw]=useState(0)
   const [planetFrame,setPlanetFrame]=useState(true)
+  const [spatialView,setSpatialView]=useState(false)
+  const [spatialTrails,setSpatialTrails]=useState(true)
   const engine=useMemo(()=>new ExtendedSimulation(scene),[scene.settings,scene.extension,generation])
   const currentSettings=scene.settings as unknown as Record<string,number>
   const template=extendedTemplates.find(candidate=>candidate.id===scene.extension)!
@@ -218,14 +255,14 @@ function Editor({initial,initiallySaved,active,updateSavedAddress}:{initial:Exte
 
   function updateSetting(key:string,value:number|string|boolean) {
     setRunning(false)
-    setScene(current=>extendedSchema.parse({...current,settings:{...current.settings,[key]:value}}))
+    setScene(current=>extendedSchema.parse({...current,settings:{...current.settings,[key]:value}}) as StandardScene)
   }
   function updateBody(index:number,key:keyof GravityBody,value:number) {
     setRunning(false)
     setScene(current=>{
       if(!('bodies' in current.settings))return current
       const bodies=current.settings.bodies.map((body,offset)=>offset===index?{...body,[key]:value}:body)
-      return extendedSchema.parse({...current,settings:{...current.settings,bodies}})
+      return extendedSchema.parse({...current,settings:{...current.settings,bodies}}) as StandardScene
     })
   }
   async function save() {
@@ -240,7 +277,8 @@ function Editor({initial,initiallySaved,active,updateSavedAddress}:{initial:Exte
     astrophysics:['/lab?domain=astrophysics','双体轨道'],
   }[scene.domain]
   const timeUnit=engine.gravity?' 年':' s'
-  const domainLabel={mechanics:'经典力学',electromagnetism:'电磁学',astrophysics:'天体物理'}[scene.domain]
+  const staticLens=scene.extension==='thin-lens'
+  const domainLabel=staticLens?'光学':{mechanics:'经典力学',electromagnetism:'电磁学',astrophysics:'天体物理'}[scene.domain]
 
   return <main className="astronomy-lab extended-lab page-width" data-domain={scene.domain}>
     <header className="page-mast">
@@ -258,14 +296,14 @@ function Editor({initial,initiallySaved,active,updateSavedAddress}:{initial:Exte
       </div>
       <dl className="page-meta">
         <div><dt>模型</dt><dd className="meta-text">{template.title}</dd></div>
-        <div><dt>步长</dt><dd>{engine.gravity?'自适应':'固定'}</dd></div>
+        {!staticLens&&<div><dt>步长</dt><dd>{engine.gravity?'自适应':'固定'}</dd></div>}
       </dl>
     </header>
     <div className="lab-command">
       <nav className="astronomy-presets rail" aria-label="同领域实验">
         <span className="rail-label" aria-hidden="true">同领域</span>
         <a className="button compact" href={appUrl(domainHome[0])}>{domainHome[1]}</a>
-        {extendedTemplates.filter(item=>item.domain===scene.domain&&item.id!==scene.extension).map(item=><a key={item.id} className="button compact" href={extensionUrl(item.id)}>{item.title}</a>)}
+        {extendedTemplates.filter(item=>item.id!==scene.extension&&(staticLens?item.id==='optics-builder':item.domain===scene.domain&&item.id!=='thin-lens'&&item.id!=='optics-builder')).map(item=><a key={item.id} className="button compact" href={extensionUrl(item.id)}>{item.title}</a>)}
         {scene.domain==='electromagnetism'&&particleTemplates.map(([id,label])=><a key={id} className="button compact" href={particleTemplateUrl(id)}>{label}</a>)}
         {scene.domain==='electromagnetism'&&<a className="button compact" href={appUrl('/lab?template=charged-spring')}>带电弹簧振子</a>}
       </nav>
@@ -278,7 +316,7 @@ function Editor({initial,initiallySaved,active,updateSavedAddress}:{initial:Exte
     <div className="astronomy-workbench">
       <div className="astronomy-main">
         <section className="astronomy-stage" aria-label="实验视图">
-          <div className="astronomy-toolbar">
+          {!staticLens&&<div className="astronomy-toolbar">
             <button className="button primary compact" disabled={Boolean(engine.stopped)} onClick={()=>setRunning(!running)}>{running?<Pause size={15}/>:<Play size={15}/>} {running?'暂停':'运行'}</button>
             <button className="icon framed" aria-label="单步推进" disabled={Boolean(engine.stopped)} onClick={()=>{setRunning(false);engine.step();redraw(value=>value+1)}}><StepForward size={17}/></button>
             <button className="icon framed" aria-label="重置实验" onClick={()=>{setRunning(false);reset(value=>value+1)}}><RotateCcw size={16}/></button>
@@ -287,9 +325,16 @@ function Editor({initial,initiallySaved,active,updateSavedAddress}:{initial:Exte
               <option value="planet">行星参考系</option><option value="star">恒星参考系</option>
             </select>}
             <button className="button compact" disabled={!engine.current.time} onClick={()=>downloadText(scene.title,'csv','text/csv;charset=utf-8',extendedCsv(engine))}><Download size={15}/> 导出数据 CSV</button>
+          </div>}
+          <div className="apparatus-tools" role="group" aria-label="实验画布模式">
+            <button className="button compact" aria-pressed={!spatialView} onClick={()=>setSpatialView(false)}>教学视图</button>
+            <button className="button compact" aria-pressed={spatialView} onClick={()=>setSpatialView(true)}>三维装置</button>
+            {spatialView&&!staticLens&&!['rc','hall','induction'].includes(scene.extension)&&<button className="button compact" aria-pressed={spatialTrails}
+              onClick={()=>setSpatialTrails(value=>!value)}>运动轨迹</button>}
           </div>
-          <div className="astronomy-viewport extended-viewport"><ExtendedCanvas engine={engine} revision={revision} planetFrame={planetFrame}/></div>
-          <div className="astronomy-status"><span>模拟时间 <output aria-label="扩展实验时间">{number(engine.current.time,6)}{timeUnit}</output></span><span>{engine.gravity?'基准步长':'积分步长'} {number(engine.dt,6)}{timeUnit}</span></div>
+          {spatialView?<ApparatusViewport model={extendedApparatus(engine,spatialTrails,planetFrame)} label={template.title+'三维装置'}/>:
+            <div className="astronomy-viewport extended-viewport"><ExtendedCanvas engine={engine} revision={revision} planetFrame={planetFrame}/></div>}
+          {!staticLens&&<div className="astronomy-status"><span>模拟时间 <output aria-label="扩展实验时间">{number(engine.current.time,6)}{timeUnit}</output></span><span>{engine.gravity?'基准步长':'积分步长'} {number(engine.dt,6)}{timeUnit}</span></div>}
           {engine.stopped&&<p role="status" className="astronomy-stop">{engine.stopped}</p>}
         </section>
         {scene.extension==='gravity-assist'&&<FlybyTable engine={engine}/>}
@@ -321,7 +366,6 @@ function Editor({initial,initiallySaved,active,updateSavedAddress}:{initial:Exte
             onClick={()=>{engine.switchCircuit(mode);redraw(value=>value+1)}}>{mode==='charge'?'切换充电':'切换放电'}</button>)}
         </div></section>}
         <section aria-label="测量读数"><h2>测量读数</h2><dl className="astronomy-invariants">{readings(engine).map(([label,value])=><div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl></section>
-        <section><p className="muted">{descriptions[scene.extension]}</p></section>
       </aside>
     </div>
   </main>

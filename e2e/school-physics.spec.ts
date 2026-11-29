@@ -1,0 +1,43 @@
+import { expect, test } from '@playwright/test'
+
+test('finds a model on mobile and edits the lens without playback controls',async({page})=>{
+  await page.setViewportSize({width:390,height:844})
+  await page.goto('/lab?new=1&choose=1')
+  await page.getByRole('searchbox',{name:'查找模型'}).fill('透镜')
+  await page.getByRole('link',{name:'凸透镜成像',exact:true}).click()
+  const readings=page.getByRole('region',{name:'测量读数'})
+  await expect(readings).toContainText('倒立实像')
+  const distance=page.getByRole('spinbutton',{name:/物距/})
+  await distance.fill('0.5')
+  await distance.press('Enter')
+  await expect(readings).toContainText('正立虚像')
+  await expect(page.getByRole('button',{name:'运行',exact:true})).toHaveCount(0)
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
+})
+
+test('advances the pulley model and hides its trajectory on demand',async({page})=>{
+  await page.goto('/lab?extension=pulley')
+  await expect(page.getByRole('heading',{name:'定滑轮与双挂重'})).toBeVisible()
+  await page.getByRole('button',{name:'单步推进'}).click()
+  await expect(page.getByLabel('扩展实验时间')).not.toHaveText('0 s')
+  const trail=page.getByRole('button',{name:'运动轨迹'})
+  await trail.click()
+  await expect(trail).toHaveAttribute('aria-pressed','false')
+})
+
+test('updates three-dimensional circuit readings on wiring and switch changes',async({page})=>{
+  await page.setViewportSize({width:390,height:844})
+  await page.goto('/lab?new=1&domain=electromagnetism&space=electric&spaceModel=dc')
+  const canvas=page.getByRole('region',{name:'三维实验工作台'}).locator('canvas')
+  const settings=page.getByRole('complementary',{name:'电路设置'})
+  await expect(settings).toBeVisible()
+  const canvasBox=await canvas.boundingBox()
+  const settingsBox=await settings.boundingBox()
+  expect(canvasBox!.y+canvasBox!.height).toBeLessThanOrEqual(settingsBox!.y+1)
+  const reading=page.getByLabel('直流电路读数')
+  await expect(reading).toContainText('总电流 0.200 A')
+  await page.getByLabel('电阻连接方式').selectOption('parallel')
+  await expect(reading).toContainText('总电流 0.900 A')
+  await page.getByRole('checkbox',{name:'闭合理想开关'}).uncheck()
+  await expect(reading).toContainText('总电流 0.00 A')
+})

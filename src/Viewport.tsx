@@ -109,9 +109,12 @@ export function Tools({tool,setTool,display,toggle,locked=false,ink,setInk,addPr
           disabled={locked} onClick={()=>setInk({eraserReturn:!ink.eraserReturn})}><Check size={12}/>擦完回绘制</button>
       </>}
       {tool==='select'&&<span className="context-hint">{locked?'回放中不可编辑':'单击变换 · 双击属性'}</span>}
-      {tool==='spring'&&<select aria-label="连接件" value={connectionTool} onChange={e=>setConnectionTool(e.target.value as ConnectionTool)}>
-        {connectionTools.map(([kind,label])=><option key={kind} value={kind}>{label}</option>)}
-      </select>}
+      {tool==='spring'&&<>
+        <select aria-label="连接件" value={connectionTool} disabled={locked} onChange={e=>setConnectionTool(e.target.value as ConnectionTool)}>
+          {connectionTools.map(([kind,label])=><option key={kind} value={kind}>{kind==='rod'?'刚性杆（轻杆）':label}</option>)}
+        </select>
+        <span className="context-hint">先点物体，再点目标或空白处</span>
+      </>}
     </div>
     {paletteOpen&&tool==='draw'&&<div className="ink-palette" role="group" aria-label="画笔颜色">
       <span className="palette-title">画笔颜色 · 自定义色会自动收藏</span>

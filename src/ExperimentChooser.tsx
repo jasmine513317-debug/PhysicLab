@@ -1,6 +1,8 @@
 import { ArrowUpRight, Box } from 'lucide-react'
+import { useState } from 'react'
 import { appUrl } from './routes'
 import { domains, type Domain } from './domains'
+import { extensionUrl } from './extended-experiments'
 import './experimentChooser.css'
 
 const toolsByDomain={
@@ -20,6 +22,16 @@ const directions:{domain:Domain;href:string;index:string;note:string;label:strin
 ]
 
 export function ExperimentChooser({groups}:{groups:readonly {domain:Domain;items:readonly {title:string;url:string}[]}[]}) {
+  const [query,setQuery]=useState('')
+  const keyword=query.trim().toLowerCase()
+  const opticsUrls=new Set([extensionUrl('thin-lens'),extensionUrl('optics-builder')])
+  const optics=groups.flatMap(group=>group.items.filter(item=>opticsUrls.has(item.url)))
+  const modelGroups=[...groups.map(({domain,items})=>({id:domain.id,name:domain.name,note:toolsByDomain[domain.id],items:[
+    ...(domain.id==='astrophysics'?spatialModels.map(([id,title])=>({title,url:appUrl('/lab?new=1&space=astronomy&spaceModel='+id)})):[]),
+    ...items.filter(item=>!opticsUrls.has(item.url)),
+  ]})),{id:'optics',name:'光学',note:'搭建几何光路，或比较双缝干涉条纹。',items:optics}].map(group=>({...group,
+    items:group.items.filter(item=>item.title.toLowerCase().includes(keyword)||group.name.toLowerCase().includes(keyword)),
+  }))
   const templateCount=groups.reduce((sum,group)=>sum+group.items.length,0)+spatialModels.length
   return <div className="sheet-page"><section className="experiment-chooser page-width paper" aria-labelledby="experiment-chooser-title">
     <header className="page-mast">
@@ -53,24 +65,24 @@ export function ExperimentChooser({groups}:{groups:readonly {domain:Domain;items
           <span className="chooser-title"><span className="chooser-icon" aria-hidden="true"><Box size={16}/></span>三维天体物理</span>
           <p>在空间坐标系里放置恒星、行星和卫星，观察相互引力、倾斜轨道与飞掠。可在三维面板中直接建模。</p>
         </span>
-        <span className="chooser-note" aria-hidden="true">{spatialModels.map(([,title])=>title).join(' · ')}</span>
+        <span className="chooser-note" aria-hidden="true">太阳系 · 多体引力 · 双黑洞</span>
         <span className="chooser-enter" aria-hidden="true">打开 <ArrowUpRight size={13}/></span>
       </a>
     </div>
 
     <section className="chooser-models" aria-labelledby="experiment-models-title">
       <h2 className="section-label" id="experiment-models-title">基础模型与实验模板</h2>
+      <label className="chooser-search">查找模型<input type="search" value={query} onChange={e=>setQuery(e.target.value)} placeholder="例如 浮力、滑轮、电路"/></label>
       <div className="chooser-details">
-        {groups.map(({domain,items},index)=><details key={domain.id} data-domain={domain.id}>
-          <summary><span className="chooser-detail-index" aria-hidden="true">{String(index+1).padStart(2,'0')}</span>{domain.name}<span className="chooser-detail-count" aria-hidden="true">{String(items.length).padStart(2,'0')}</span></summary>
+        {modelGroups.filter(group=>group.items.length).map(({id,name,note,items},index)=><details key={id+Boolean(keyword)} data-domain={id} open={keyword?true:undefined}>
+          <summary><span className="chooser-detail-index" aria-hidden="true">{String(index+1).padStart(2,'0')}</span>{name}<span className="chooser-detail-count" aria-hidden="true">{String(items.length).padStart(2,'0')}</span></summary>
           <div className="chooser-detail-body">
-            <p>{toolsByDomain[domain.id]}</p>
-            <ul>{domain.id==='astrophysics'&&spatialModels.map(([id,title])=><li key={id}>
-              <a href={appUrl('/lab?new=1&space=astronomy&spaceModel='+id)}>{title}<ArrowUpRight size={11} aria-hidden="true"/></a>
-            </li>)}{items.map(item=><li key={item.url}><a href={item.url}>{item.title}<ArrowUpRight size={11} aria-hidden="true"/></a></li>)}</ul>
+            <p>{note}</p>
+            <ul>{items.map(item=><li key={item.url}><a href={item.url}>{item.title}<ArrowUpRight size={11} aria-hidden="true"/></a></li>)}</ul>
           </div>
         </details>)}
       </div>
+      {modelGroups.every(group=>!group.items.length)&&<p role="status">没有找到匹配的实验模型。</p>}
     </section>
   </section></div>
 }

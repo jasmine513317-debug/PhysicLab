@@ -63,6 +63,7 @@ const sidebarTemplateGroups:readonly {domain:Domain;items:readonly {title:string
     ...extendedTemplates.filter(item=>item.domain==='mechanics').map(item=>({title:item.title,url:extensionUrl(item.id)})),
   ]},
   {domain:domains[1],items:[
+    {title:'串并联直流电路',url:appUrl('/lab?new=1&domain=electromagnetism&space=electric&spaceModel=dc')},
     {title:'三维静电粒子加速器',url:appUrl('/lab?new=1&domain=electromagnetism&space=electric&spaceModel=accelerator')},
     {title:'三维霍尔元件',url:appUrl('/lab?new=1&domain=electromagnetism&space=electric&spaceModel=hall')},
     ...electrostaticTemplates.map(item=>({title:item.title,url:appUrl('/lab?domain=electromagnetism&preset='+item.id)})),

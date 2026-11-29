@@ -12,7 +12,7 @@ import { loadReplay, saveExperiment, saveReplay } from './repository'
 import { ReplayControls } from './ReplayControls'
 import type { Replay } from './replay'
 import { templates } from './templates'
-import { extensionUrl,particleTemplateUrl } from './extended-experiments'
+import { extendedTemplates,extensionUrl,particleTemplateUrl } from './extended-experiments'
 import { downloadText } from './download'
 import { encodeBackup } from './backup'
 import { appUrl } from './routes'
@@ -21,6 +21,8 @@ import { loadInkPrefs, normalizeInkPrefs, saveInkPrefs, type InkPrefs } from './
 import type { PhysicalInput, RunTimeline } from './interventions'
 import { runSimulationFrames } from './simulation'
 import type { DataView,PlanarBranch } from './spatialWorkspace'
+import { ApparatusViewport } from './ApparatusViewport'
+import { planarModel } from './workbenchModels'
 
 const fit=(camera:Camera)=>({...camera,scale:Math.min(camera.scale,Math.max(25,(window.innerWidth-(window.innerWidth>1000?450:80))/10.6))})
 const SpatialWorkbench=lazy(async()=>{
@@ -43,6 +45,7 @@ type Props={initial:Experiment;initiallySaved:boolean;active:boolean;spaceAstron
 export function Lab({initial,initiallySaved,active,spaceAstronomy=false,spaceElectric=false,updateSavedAddress}:Props) {
   const [scene,setScene]=useState(initial)
   const [spatial,setSpatial]=useState(spaceAstronomy||spaceElectric)
+  const [modelView,setModelView]=useState(false)
   const [spatialBase,setSpatialBase]=useState<{scene:Experiment;physics:Physics}>()
   const [camera,setCamera]=useState(()=>initiallySaved?initial.camera:fit(initial.camera))
   const [engine,setEngine]=useState(()=>new Physics(initial))
@@ -377,6 +380,7 @@ export function Lab({initial,initiallySaved,active,spaceAstronomy=false,spaceEle
   },[])
   const secondaryActions=<>
     <button className="button compact" aria-label="切换到三维工作台" title="三维工作台预览" disabled={isReplay} onClick={enterSpatial}>3D</button>
+    <button className="button compact" aria-pressed={modelView} disabled={isReplay} onClick={()=>{setModelView(!modelView);setMoreOpen(false)}}>{modelView?'返回绘制':'立体观察'}</button>
     <button className="icon" aria-label="撤销" title="撤销编辑（Ctrl / ⌘ + Z）" disabled={isReplay||!editHistory.current.undo.length} onClick={()=>restoreEdit('undo')}><Undo2 size={17}/></button>
     <button className="icon" aria-label="重做" title="重做编辑（Ctrl + Y 或 Ctrl / ⌘ + Shift + Z）" disabled={isReplay||!editHistory.current.redo.length} onClick={()=>restoreEdit('redo')}><Redo2 size={17}/></button>
     <button className="button compact" aria-label="属性" title="物体属性" onClick={()=>{setPropertyTab('object');setPanel('properties');setMoreOpen(false)}}><Box size={14}/>属性</button>
@@ -398,8 +402,7 @@ export function Lab({initial,initiallySaved,active,spaceAstronomy=false,spaceEle
           <button onClick={()=>{void exportBackup();setMenu(false)}}><Download size={15}/> 导出实验备份</button>
           {savedReplay&&<button disabled={isReplay} onClick={()=>openReplay(savedReplay)}><History size={15}/> 打开已保存的回放</button>}
           <div>实验模板</div>{templates.map(t=><a key={t.id} href={appUrl('/lab?template='+t.id)}>{t.title}</a>)}
-          <a href={extensionUrl('pendulum')}>单摆</a>
-          <a href={extensionUrl('double-pendulum')}>双摆与混沌</a>
+          {extendedTemplates.filter(item=>item.domain==='mechanics'&&item.id!=='optics-builder'&&item.id!=='thin-lens').map(item=><a key={item.id} href={extensionUrl(item.id)}>{item.title}</a>)}
           <a href={particleTemplateUrl('electric-balance')}>带电粒子重力平衡</a>
         </div>}
       </div>
@@ -438,10 +441,11 @@ export function Lab({initial,initiallySaved,active,spaceAstronomy=false,spaceEle
     {notice&&<div className="lab-message toast" role="status"><Check size={16}/>{notice}</div>}
     <div className={'workbench'+(immersive?' immersive':'')} ref={benchRef}>
       <div className="work-center">
+        {modelView&&!isReplay?<ApparatusViewport model={planarModel({...scene,camera},engine,trailSince,display.trails)} label="经典力学三维模型"/>:
         <Viewport scene={replay?.scene??scene} active={active&&!spatial} camera={camera} setCamera={setCamera} physics={engine} resetCamera={()=>setCamera(fit((replay?.scene??scene).camera))} tool={tool} setTool={setTool} selected={selected} running={running} pause={()=>{setRunning(false);showTime(engine.time)}}
           replay={replayTracks?{tracks:replayTracks,index:replayIndex,externalForceApplied:replay?.externalForceApplied}:undefined}
           display={display} setDisplay={setDisplay} trailSince={trailSince} baseline={isReplay?undefined:baseline?.samples} select={select} change={change} remove={remove} report={setError}
-          ink={ink} drawShape={drawShape} connectionTool={connectionTool} applyInput={applyInput} applyVelocity={applyVelocity} anglePreview={running?undefined:anglePreview} openProperties={id=>{select(id);setPropertyTab('object');setPanel('properties')}}/>
+          ink={ink} drawShape={drawShape} connectionTool={connectionTool} applyInput={applyInput} applyVelocity={applyVelocity} anglePreview={running?undefined:anglePreview} openProperties={id=>{select(id);setPropertyTab('object');setPanel('properties')}}/>}
         {replay&&<ReplayControls replay={replay} index={replayIndex} seek={setReplayIndex} close={closeReplay} save={()=>saveRecording(replay)} active={active}/>}
         <div className="status-bar">
           <span className={running?'sim-status running':'sim-status'}><i/>{status}</span>
@@ -456,9 +460,11 @@ export function Lab({initial,initiallySaved,active,spaceAstronomy=false,spaceEle
           settings={analysisView} onSettings={setAnalysisView}
           interventions={replay?replay.interventions:engine.interventions}
           externalForceApplied={replay?replay.externalForceApplied:engine.externalForceApplied}/></div>}
-        <Tools locked={isReplay} tool={tool} setTool={setTool} display={display} toggle={key=>setDisplay({...display,[key]:!display[key]})}
+        {!modelView||isReplay?<Tools locked={isReplay} tool={tool} setTool={setTool} display={display} toggle={key=>setDisplay({...display,[key]:!display[key]})}
           ink={ink} setInk={setInk} addPrimitive={addPrimitive} drawShape={drawShape} setDrawShape={setDrawShape}
-          connectionTool={connectionTool} setConnectionTool={setConnectionTool} setVectorEdit={mode=>setDisplay({...display,editForce:mode==='force',editVelocity:mode==='velocity'})}/>
+          connectionTool={connectionTool} setConnectionTool={setConnectionTool} setVectorEdit={mode=>setDisplay({...display,editForce:mode==='force',editVelocity:mode==='velocity'})}/>:
+          <div className="apparatus-tools"><button className="button compact" aria-pressed={display.trails} onClick={()=>setDisplay({...display,trails:!display.trails})}>运动轨迹</button>
+            <button className="button compact" onClick={()=>setModelView(false)}>返回平面编辑</button></div>}
       </div>
       {panel==='properties'&&<div className="inspector-wrap">
         <fieldset className="inspector-lock" disabled={isReplay}>

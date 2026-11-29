@@ -9,6 +9,8 @@ import { extendedTemplates, extensionUrl,particleTemplateUrl } from './extended-
 import type { Point } from './model'
 import { formatNumber } from './numberFormat'
 import { ExperimentData } from './ExperimentData'
+import { ApparatusViewport } from './ApparatusViewport'
+import { staticFieldModel } from './workbenchModels'
 import './electrostatic.css'
 
 const tools=[
@@ -83,6 +85,7 @@ function ElectrostaticEditor({initial,initiallySaved,updateSavedAddress}:{initia
   const [axisOrigin,setAxisOrigin]=useState({x:0,y:0})
   const [dragAxis,setDragAxis]=useState(false)
   const [showMotion,setShowMotion]=useState(true)
+  const [modelView,setModelView]=useState(false)
   const [saving,setSaving]=useState(false)
   const [error,setError]=useState('')
   const [variables,setVariables]=useState(false)
@@ -154,6 +157,8 @@ function ElectrostaticEditor({initial,initiallySaved,updateSavedAddress}:{initia
 
     <div className="electric-workbench">
       <section className="electric-stage plate" aria-label="静电场视图">
+        <div className="apparatus-tools"><button className="button compact" aria-pressed={modelView} onClick={()=>setModelView(!modelView)}>{modelView?'返回平面编辑':'立体观察'}</button></div>
+        {modelView?<ApparatusViewport model={staticFieldModel(scene)} label="电荷和电场探针三维装置"/>:<>
         <div className="electric-toolbar" role="group" aria-label="静电工具">
           {tools.map(({id,label,icon:Icon})=><button className="button compact" key={id} aria-pressed={tool===id}
             disabled={capacity&&(id==='positive'||id==='negative')} onClick={()=>setTool(id)}><Icon size={15} aria-hidden="true"/> {label}</button>)}
@@ -176,6 +181,7 @@ function ElectrostaticEditor({initial,initiallySaved,updateSavedAddress}:{initia
             <button className="icon framed" aria-label="重置电场视图" title="重置电场视图" onClick={()=>setScene(current=>({...current,camera:{x:0,y:0,scale:82}}))}><RotateCcw size={16}/></button>
           </div>
         </div>
+        </>}
         <div className="electric-legend" aria-label="电场图例">
           {(scene.layers.lines||scene.layers.vectors)&&<span className="electric-field-legend">电场方向</span>}
           {(scene.layers.heat||scene.layers.contours)&&<><span className="electric-negative">负电势</span><span className="electric-positive">正电势</span></>}

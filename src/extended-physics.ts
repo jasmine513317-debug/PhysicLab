@@ -1,5 +1,6 @@
-import type { ExtendedExperiment, HallSettings, ParticleSettings, PendulumSettings, RcSettings } from './extended-experiments'
+import type { StandardScene, HallSettings, ParticleSettings, PendulumSettings, RcSettings } from './extended-experiments'
 import { DoublePendulum, inductionState, ThreeBody } from './advanced-physics'
+import { buoyancyValues,leverValues,pulleyValues } from './schoolMechanics'
 
 export function pendulumPeriods(settings:PendulumSettings) {
   if(settings.gravity===0)return {}
@@ -42,7 +43,7 @@ export function hallVoltage(settings:HallSettings) {
 }
 
 export class ExtendedSimulation {
-  readonly scene:ExtendedExperiment
+  readonly scene:StandardScene
   readonly dt:number
   readonly rate:number
   readonly history:ExtendedSample[]=[]
@@ -61,10 +62,17 @@ export class ExtendedSimulation {
   private readonly doublePendulum?:DoublePendulum
   readonly gravity?:ThreeBody
 
-  constructor(scene:ExtendedExperiment) {
+  constructor(scene:StandardScene) {
     this.scene=scene
     let state={...initialState}
     switch(scene.extension) {
+      case 'thin-lens':this.dt=1/60;this.rate=1;break
+      case 'pulley':
+      case 'lever':
+      case 'buoyancy':
+        this.dt=1/240;this.rate=1
+        if(scene.extension==='buoyancy')state.y=-scene.settings.depth
+        break
       case 'pendulum': {
         const {length,gravity,angle,angularSpeed}=scene.settings
         this.dt=Math.min(1/240,Math.sqrt(length/Math.max(gravity,1))/100)
@@ -157,6 +165,30 @@ export class ExtendedSimulation {
     const time=this.steps*dt
     let state:State
     switch(this.scene.extension) {
+      case 'thin-lens':return previous
+      case 'pulley':{
+        const {acceleration}=pulleyValues(this.scene.settings)
+        const displacement=acceleration*time**2/2
+        if(Math.abs(displacement)>=1.15){this.stopped='挂重到达演示范围边缘。';return previous}
+        state={...initialState,y:displacement,vy:acceleration*time}
+        break
+      }
+      case 'lever':{
+        const a=leverValues(this.scene.settings,previous.angle).acceleration
+        const angle=previous.angle+previous.angularSpeed*dt+a*dt**2/2
+        if(Math.abs(angle)>Math.PI/3){this.stopped='轻杆已到达演示角度边界。';return previous}
+        state={...initialState,angle,angularSpeed:previous.angularSpeed+(a+leverValues(this.scene.settings,angle).acceleration)*dt/2}
+        break
+      }
+      case 'buoyancy':{
+        const settings=this.scene.settings
+        const {force,mass}=buoyancyValues(settings,previous.y)
+        const vy=(previous.vy+(force/mass-settings.gravity)*dt)/(1+settings.drag*dt/mass)
+        const y=previous.y+vy*dt
+        if(y < -1.6){this.stopped='方块已到达水槽观测下限。';return previous}
+        state={...initialState,y,vy}
+        break
+      }
       case 'pendulum': {
         const settings=this.scene.settings, acceleration=-settings.gravity/settings.length*Math.sin(previous.angle)
         const angle=previous.angle+previous.angularSpeed*dt+acceleration*dt**2/2
@@ -236,6 +268,9 @@ export class ExtendedSimulation {
 export function extendedCsv(simulation:ExtendedSimulation) {
   const samples=simulation.history.at(-1)===simulation.current?simulation.history:[...simulation.history,simulation.current]
   switch(simulation.scene.extension) {
+    case 'lever':return csv(['time_s','angle_rad','angular_velocity_rad_s'],samples.map(sample=>[sample.time,sample.angle,sample.angularSpeed]))
+    case 'pulley':
+    case 'buoyancy':return csv(['time_s','offset_m','velocity_m_s'],samples.map(sample=>[sample.time,sample.y,sample.vy]))
     case 'hall':return csv(['time_s','hall_voltage_V'],samples.map(sample=>[sample.time,sample.voltage]))
     case 'induction':return csv(['time_s','field_T','flux_Wb','emf_V','current_A'],samples.map(sample=>{
       const {field,flux,emf,current}=sample.induction!

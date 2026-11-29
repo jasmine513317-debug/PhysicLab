@@ -1,5 +1,7 @@
 import { appendCelestial,celestialUnits,orbitInclination,spatialElectricModels,spatialPreset,withOrbitInclination } from './spatialTemplates'
 import { hallVoltage } from './extended-physics'
+import { dcReadings } from './dcCircuit'
+import { extensionUrl } from './extended-experiments'
 import { useCallback,useEffect,useRef,useState } from 'react'
 import { ArrowLeft, Download, Focus, Pause, Play, Plus, Redo2, RotateCcw, Save, StepForward, Undo2, Upload } from 'lucide-react'
 import type { Experiment } from './model'
@@ -139,7 +141,7 @@ export default function SpatialWorkbench({source,physics,active,astronomy=false,
   const [vectors,setVectors]=useState(restoredView?.vectors??true)
   const [vectorView,setVectorView]=useState<VectorView>(restoredView?.vectorView??defaultVectorView)
   const [analysisView,setAnalysisView]=useState<DataView|undefined>(restoredView?.analysis)
-  const [panel,setPanel]=useState<'body'|'settings'|'model'|'data'|'none'>('none')
+  const [panel,setPanel]=useState<'body'|'settings'|'model'|'data'|'none'>(()=>engine.scene.dc?'settings':'none')
   const [conversion,setConversion]=useState(false)
   const [plane,setPlane]=useState<ProjectionPlane>('xy')
   const [section,setSection]=useState('')
@@ -371,6 +373,7 @@ export default function SpatialWorkbench({source,physics,active,astronomy=false,
       astronomy?phenomenonPreset(name)??(name.startsWith('source:')?sourceOrbitScene(name.slice(7)):undefined)??{...spatialPreset(name),celestial:astronomicalUniverse().celestial}:spatialPreset(name)
     replace(template)
     setCamera(sceneCamera(template))
+    if(template.dc)setPanel('settings')
     if(name==='mergerReplay')setSpeed(.25)
     if(astronomy)setTrailWindow((template.celestial?.secondsPerTick??0)>1?31557600:120)
     setFields({...fields,electric:name==='electric',magnetic:name==='induction'})
@@ -428,27 +431,33 @@ export default function SpatialWorkbench({source,physics,active,astronomy=false,
   }
   const latest=engine.contactEvents.at(-1)
   const hall=engine.scene.hall
-  return <section className={astronomy?'spatial-workbench celestial-workbench':'spatial-workbench'} aria-label="三维实验工作台" data-domain={electromagnetism?'electromagnetism':'astrophysics'}>
+  const dc=engine.scene.dc
+  const circuit=dc&&dcReadings(dc)
+  return <section className={astronomy?'spatial-workbench celestial-workbench':'spatial-workbench'} aria-label="三维实验工作台" data-domain={electromagnetism?'electromagnetism':'astrophysics'} data-model={dc?'dc':undefined}>
     <header className="spatial-controls">
       {astronomy||electromagnetism?<a className="button compact" href={appUrl('/lab?new=1&choose=1')}><ArrowLeft size={16}/> 实验方向</a>:
         <button className="button compact" onClick={()=>{setPaused(true);exit()}}><ArrowLeft size={16}/> 返回 2D</button>}
       <strong>{engine.scene.title}</strong>
-      <button className="button compact primary" disabled={engine.modelEnded} onClick={()=>{setPaused(!paused);setGridChoice(undefined);setAxesChoice(undefined)}}>{paused?<Play size={15}/>:<Pause size={15}/>} {paused?'运行':'暂停'}</button>
-      <button className="icon" title="三维单步" aria-label="三维单步" disabled={!paused||engine.modelEnded} onClick={step}><StepForward size={16}/></button>
-      <button className="icon" title="重置三维实验" aria-label="重置三维实验" onClick={()=>replace(engine.scene)}><RotateCcw size={16}/></button>
+      {!dc&&<>
+        <button className="button compact primary" disabled={engine.modelEnded} onClick={()=>{setPaused(!paused);setGridChoice(undefined);setAxesChoice(undefined)}}>{paused?<Play size={15}/>:<Pause size={15}/>} {paused?'运行':'暂停'}</button>
+        <button className="icon" title="三维单步" aria-label="三维单步" disabled={!paused||engine.modelEnded} onClick={step}><StepForward size={16}/></button>
+        <button className="icon" title="重置三维实验" aria-label="重置三维实验" onClick={()=>replace(engine.scene)}><RotateCcw size={16}/></button>
+      </>}
       <button className="icon" aria-label="撤销三维编辑" title="撤销三维编辑" disabled={!edits.current.undo.length} onClick={()=>restoreEdit('undo')}><Undo2 size={16}/></button>
       <button className="icon" aria-label="重做三维编辑" title="重做三维编辑" disabled={!edits.current.redo.length} onClick={()=>restoreEdit('redo')}><Redo2 size={16}/></button>
-      <label>速度 <select aria-label="三维播放速度" value={speed} onChange={e=>setSpeed(+e.target.value)}>{[.25,.5,1,2,4].map(value=><option key={value} value={value}>{value}×</option>)}</select></label>
+      {!dc&&<label>速度 <select aria-label="三维播放速度" value={speed} onChange={e=>setSpeed(+e.target.value)}>{[.25,.5,1,2,4].map(value=><option key={value} value={value}>{value}×</option>)}</select></label>}
       <button className="icon" aria-label="保存三维实验" title="保存三维实验" onClick={save}><Save size={16}/></button>
-      <button type="button" className="button compact" onClick={()=>setPanel(panel==='settings'?'none':'settings')}>环境</button>
-      <button type="button" className="button compact" onClick={()=>setPanel(panel==='body'?'none':'body')}>属性</button>
-      <button type="button" className="button compact" onClick={()=>setPanel(panel==='data'?'none':'data')}>分析</button>
+      <button type="button" className="button compact" aria-expanded={panel==='settings'} onClick={()=>setPanel(panel==='settings'?'none':'settings')}>{dc?'电路设置':'环境'}</button>
+      {!dc&&<>
+        <button type="button" className="button compact" onClick={()=>setPanel(panel==='body'?'none':'body')}>属性</button>
+        <button type="button" className="button compact" onClick={()=>setPanel(panel==='data'?'none':'data')}>分析</button>
+      </>}
     </header>
     {error&&<p className="error-banner spatial-message" role="alert">{error}</p>}
     {message&&<p className="spatial-message" role="status">{message}</p>}
     {lifted.unsupported.length>0&&engine.bodies.length===0&&<p className="spatial-message">二维场景已保留。以下对象需要其他三维模型，当前空间从空白开始：{lifted.unsupported.join('、')}</p>}
     {engine.scene.source&&<p className="spatial-message">从二维 {engine.scene.source.time.toFixed(3)} s 的状态创建空间分支，各自计时。</p>}
-    <div className="spatial-view stage-bezel">
+    <div className="spatial-view stage-bezel" data-circuit-settings={dc&&panel==='settings'?'open':undefined}>
       <SpatialCanvas {...{engine,select,forecast,comparison,vectors,revision,trailWindow,trailCount,fieldLines,potentialFaces,gizmo,vectorView}}
         selected={body?.id??selected}
         displayPositions={displayPositions}
@@ -500,8 +509,18 @@ export default function SpatialWorkbench({source,physics,active,astronomy=false,
             <button className="button compact" key={key} aria-label={label} title={label} onClick={()=>setCamera(moveFirstPerson(camera,key))}>{icon}</button>)}
         </div>}
       </div>
-      {panel!=='none'&&<aside className="spatial-properties" aria-label={panel==='settings'?'三维环境':panel==='model'?'空间自由建模':panel==='data'?'三维分析':'三维属性'}>
+      {panel!=='none'&&<aside className="spatial-properties" aria-label={panel==='settings'?(dc?'电路设置':'三维环境'):panel==='model'?'空间自由建模':panel==='data'?'三维分析':'三维属性'}>
         {panel==='settings'?<>
+          {dc&&<fieldset className="spatial-intervention">
+            <legend>直流电路</legend>
+            <label>连接方式<select aria-label="电阻连接方式" value={dc.wiring} onChange={e=>update({dc:{...dc,wiring:e.target.value==='parallel'?'parallel':'series'}})}>
+              <option value="series">串联</option><option value="parallel">并联</option>
+            </select></label>
+            {([['voltage','电源电压 (V)',0,24],['first','电阻 R₁ (Ω)',1,10000],['second','电阻 R₂ (Ω)',1,10000]] as const).map(([key,label,min,max])=>
+              <DimensionField key={key} label={label} min={min} max={max} value={dc[key]} commit={value=>update({dc:{...dc,[key]:value}})}/>)}
+            <label><input type="checkbox" checked={dc.closed} onChange={e=>update({dc:{...dc,closed:e.target.checked}})}/> 闭合理想开关</label>
+            <small>理想电源与纯电阻稳态模型。修改参数后读数立即更新。</small>
+          </fieldset>}
           {engine.scene.celestial&&!special&&<fieldset className="spatial-intervention">
             <legend>天体积分</legend>
             <label>积分器<select value={engine.scene.celestial.integrator} onChange={e=>update({celestial:{...engine.scene.celestial!,integrator:e.target.value==='rk4'?'rk4':'verlet'}})}>
@@ -514,8 +533,8 @@ export default function SpatialWorkbench({source,physics,active,astronomy=false,
             <label>网格透明度<input type="range" min=".1" max="1" step=".05" value={gridOpacity} onChange={e=>setGridOpacity(+e.target.value)}/></label>
             <small>软化长度用于数值正则化。修改积分设置会从当前状态开始新的运行。</small>
           </fieldset>}
-          {!special&&<VectorInput label={engine.scene.celestial?'自定义均匀引力场 (m/s²)':'重力加速度 (m/s²)'} value={engine.scene.gravity} commit={gravity=>update({gravity})}/>}
-          {!engine.scene.celestial&&<>
+          {!special&&!dc&&<VectorInput label={engine.scene.celestial?'自定义均匀引力场 (m/s²)':'重力加速度 (m/s²)'} value={engine.scene.gravity} commit={gravity=>update({gravity})}/>}
+          {!engine.scene.celestial&&!dc&&<>
           <VectorInput label="均匀电场 (N/C)" value={engine.scene.electric} commit={electric=>update({electric})}/>
           {engine.scene.electricGap!==undefined&&<DimensionField label="加速区长度 (m)" min={.05} max={10000} value={engine.scene.electricGap} commit={electricGap=>update({electricGap})}/>}
           {hall&&<fieldset className="spatial-intervention">
@@ -546,7 +565,7 @@ export default function SpatialWorkbench({source,physics,active,astronomy=false,
           {engine.scene.celestial&&engine.scene.collisions&&<label>碰撞模型<select value={engine.scene.celestial.contact??'bounce'} onChange={e=>update({celestial:{...engine.scene.celestial!,contact:e.target.value as 'bounce'|'merge'|'fragment'}})}>
             <option value="bounce">球体冲量与恢复系数</option><option value="merge">合并 · 体积相加</option><option value="fragment">三等质量碎片 · 教学模型</option>
           </select><small>破碎阈值由材料强度和均匀球引力束缚能估算。法向碰撞比能超过阈值时形成三块等质量碎片。</small></label>}
-          <label>跟踪参考系<select value={reference} onChange={e=>{
+          {!dc&&<><label>跟踪参考系<select value={reference} onChange={e=>{
             const next=e.target.value as typeof reference
             setReference(next)
             setCamera(current=>({...current,mode:next==='target'?'orbit':current.mode,focus:astronomy?[0,0,0]:defaultSpatialCamera.focus}))
@@ -570,6 +589,7 @@ export default function SpatialWorkbench({source,physics,active,astronomy=false,
           </details>
           {!engine.scene.celestial&&<small>{engine.usesRigidSolver?'Rapier 刚体、摩擦与连续碰撞检测。':'科学积分器与无摩擦球体接触。'} 四个内部子步，点源力以 0.01 m 软化。</small>}
           {coil&&<small>准静态均匀磁场模型。磁通量 {coil.flux.toPrecision(4)} Wb，感应电动势 {coil.emf.toPrecision(4)} V。</small>}
+          </>}
         </>:panel==='model'?<><label>手绘工作平面<select value={drawingPlane} onChange={e=>setDrawingPlane(e.target.value as typeof drawingPlane)}>
           <option value="xz">XZ</option><option value="xy">XY</option><option value="yz">YZ</option>
         </select></label><label>工作平面深度 (m)<input type="number" step="any" value={drawingOffset} onChange={e=>setDrawingOffset(+e.target.value)}/></label>
@@ -721,9 +741,14 @@ export default function SpatialWorkbench({source,physics,active,astronomy=false,
         <button className="button compact" onClick={()=>setConversion(false)}>取消</button>
       </aside>}
     </div>
-    <div className="spatial-status"><time aria-label="三维模拟时间">{engine.time.toFixed(special==='ringdown'||replay?6:3)} s</time>{body&&<output aria-label="三维观测状态">{body.name}{!replay&&' · '+length(body.velocity).toFixed(2)+' m/s'}{originMode==='body'&&' · XYZ '+body.position.map(value=>value.toPrecision(3)).join(', ')+' m'}</output>}<span>{engine.scene.celestial?'三维 · 每步 '+engine.stepSeconds.toPrecision(3)+' 模拟秒':'三维 · 固定步长 60 Hz · 采样 15 Hz'}</span></div>
+    {!dc&&<div className="spatial-status"><time aria-label="三维模拟时间">{engine.time.toFixed(special==='ringdown'||replay?6:3)} s</time>{body&&<output aria-label="三维观测状态">{body.name}{!replay&&' · '+length(body.velocity).toFixed(2)+' m/s'}{originMode==='body'&&' · XYZ '+body.position.map(value=>value.toPrecision(3)).join(', ')+' m'}</output>}<span>{engine.scene.celestial?'三维 · 每步 '+engine.stepSeconds.toPrecision(3)+' 模拟秒':'三维 · 固定步长 60 Hz · 采样 15 Hz'}</span></div>}
     {special&&<SpecialModelStatus key={special} engine={engine} loadScene={loadTemplate}/>}
     {hall&&<div className="spatial-status"><span>横向霍尔电压</span><output aria-label="三维霍尔电压">{hallVoltage(hall).toExponential(4)} V</output></div>}
+    {circuit&&<div className="spatial-status circuit-status">
+      <output aria-label="直流电路读数">R 等效 {circuit.resistance.toPrecision(3)} Ω · 总电流 {circuit.total.toPrecision(3)} A ·
+        R₁ {circuit.currents[0].toPrecision(3)} A / {circuit.voltages[0].toPrecision(3)} V ·
+        R₂ {circuit.currents[1].toPrecision(3)} A / {circuit.voltages[1].toPrecision(3)} V</output>
+    </div>}
     {engine.scene.electricGap!==undefined&&<div className="spatial-status"><span>加速区 0 ≤ X &lt; {engine.scene.electricGap} m</span><small>示例采用教学尺度的荷质比。</small></div>}
     {latest&&<details className="celestial-contacts">
       <summary>碰撞记录 · {engine.contactEvents.length} 次 · 最近 {latest.time.toPrecision(4)} s</summary>
@@ -735,12 +760,13 @@ export default function SpatialWorkbench({source,physics,active,astronomy=false,
       </p>)}
     </details>}
     <footer className="spatial-controls">
+      {electromagnetism&&<a className="button compact" href={extensionUrl('circuit-builder')}>自由接线</a>}
       {astronomy?<select aria-label="添加天体模型" disabled={Boolean(special)} value="" onChange={e=>{if(e.target.value)addCelestial(e.target.value)}}>
         <option value="">添加天体</option>{[...celestialUnits,...celestialAssets].map(unit=><option key={unit.id} value={unit.id}>{unit.name}</option>)}
         {savedModels.length>0&&<optgroup label="我的天体模型">{savedModels.map(model=><option key={model.id} value={'saved:'+model.id}>{model.name}</option>)}</optgroup>}
       </select>:<>
       <button className="button compact" onClick={()=>create('sphere')}><Plus size={16}/> 球体</button>
-      <select aria-label="添加空间几何体" value="" onChange={e=>{if(e.target.value)create(e.target.value)}}>
+      {!dc&&<><select aria-label="添加空间几何体" value="" onChange={e=>{if(e.target.value)create(e.target.value)}}>
         <option value="">添加几何体</option><option value="cube">立方体</option><option value="box">长方体</option><option value="cylinder">圆柱体</option>
         <option value="cone">圆锥体</option><option value="plane">平面</option><option value="ramp">斜面</option><option value="charge">点电荷</option><option value="planet">天体</option>
       </select>
@@ -756,7 +782,7 @@ export default function SpatialWorkbench({source,physics,active,astronomy=false,
           } catch {setError('无法修改天体模型库。')}
         }}>移除已选模型</button>
       </details>}
-      <button className="button compact" onClick={()=>setPanel(panel==='model'?'none':'model')}>建模</button>
+      <button className="button compact" onClick={()=>setPanel(panel==='model'?'none':'model')}>建模</button></>}
       </>}
       <select aria-label="加载三维模板" value="" onChange={e=>{
         if(e.target.value)loadTemplate(e.target.value)
@@ -774,7 +800,7 @@ export default function SpatialWorkbench({source,physics,active,astronomy=false,
         </>}<option value="orbit">倾斜双体轨道</option>
         <option value="three">空间三体</option><option value="escape">空间逃逸</option><option value="assist">空间引力飞掠</option>
       </select>
-      <select aria-label="三维轨迹" value={trail} onChange={e=>setTrail(e.target.value as typeof trail)}>
+      {!dc&&<><select aria-label="三维轨迹" value={trail} onChange={e=>setTrail(e.target.value as typeof trail)}>
         <option value="off">隐藏轨迹</option><option value="history">历史轨迹</option><option value="prediction">{engine.scene.celestial?'预测 120 步':'预测 2 s'}</option><option value="both">{engine.scene.celestial?'历史与预测 120 步':'历史与预测 2 s'}</option>
       </select>
       {engine.scene.celestial&&!special&&(trail==='prediction'||trail==='both')&&<label title="混沌系统中，预测对初始条件和积分误差敏感。">
@@ -785,13 +811,13 @@ export default function SpatialWorkbench({source,physics,active,astronomy=false,
       </select></label>}
       <label><input type="checkbox" checked={vectors} onChange={e=>setVectors(e.target.checked)}/> 速度矢量</label>
       <button className="button compact" onClick={csv} disabled={!engine.bodies.length}><Download size={16}/> 轨迹 CSV</button>
-      <button className="button compact" disabled={!engine.bodies.length} onClick={()=>{engine.clearHistory();redraw(value=>value+1)}}>清除轨迹</button>
+      <button className="button compact" disabled={!engine.bodies.length} onClick={()=>{engine.clearHistory();redraw(value=>value+1)}}>清除轨迹</button></>}
       <button className="button compact" onClick={()=>downloadText(engine.scene.title,'json','application/json',JSON.stringify(engine.capture(),null,2))}>实验 JSON</button>
       <button className="button compact" onClick={()=>{
         try {downloadText(engine.scene.title+' · 跨维工作包','json','application/json',JSON.stringify(captureWorkspace()))}
         catch(error) {setError(error instanceof Error?error.message:String(error))}
       }}>跨维工作包</button>
-      <button className="button compact" onClick={()=>{setPaused(true);setPanel('none');setConversion(!conversion)}}>生成二维副本</button>
+      {!dc&&<button className="button compact" onClick={()=>{setPaused(true);setPanel('none');setConversion(!conversion)}}>生成二维副本</button>}
       <button className="icon" aria-label="导入三维场景" title="导入三维场景" onClick={()=>file.current?.click()}><Upload size={16}/></button>
       <input ref={file} type="file" accept=".json,application/json" hidden onChange={async e=>{
         const selected=e.target.files?.[0]

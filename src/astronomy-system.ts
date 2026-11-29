@@ -1,5 +1,5 @@
 import { SOLAR_GRAVITY, type CelestialBody } from './astronomy'
-import { barycentricPosition, centerOfMass, type TwoBodyOrbit } from './orbital-physics'
+import { barycentricPosition, centerOfMass, type OrbitSample,type TwoBodyOrbit } from './orbital-physics'
 import type { Point } from './model'
 
 export function bodyAcceleration(body:CelestialBody,bodies:CelestialBody[]):Point {
@@ -11,14 +11,14 @@ export function bodyAcceleration(body:CelestialBody,bodies:CelestialBody[]):Poin
   },{x:0,y:0})
 }
 
-export function orbitBodies(orbit:TwoBodyOrbit):CelestialBody[] {
+export function orbitBodies(orbit:TwoBodyOrbit,sample:OrbitSample=orbit.current):CelestialBody[] {
   const center=centerOfMass(orbit.bodies), [a,b]=orbit.bodies
   const mass=a.mass+b.mass
   const velocity={x:(a.mass*a.velocity.x+b.mass*b.velocity.x)/mass,y:(a.mass*a.velocity.y+b.mass*b.velocity.y)/mass}
   return orbit.bodies.map((body,i)=>{
-    const p=barycentricPosition(orbit.current.relative,orbit.bodies,i as 0|1)
-    const v=barycentricPosition(orbit.current.velocity,orbit.bodies,i as 0|1)
-    return {...body,position:{x:center.x+velocity.x*orbit.current.time+p.x,y:center.y+velocity.y*orbit.current.time+p.y},
+    const p=barycentricPosition(sample.relative,orbit.bodies,i as 0|1)
+    const v=barycentricPosition(sample.velocity,orbit.bodies,i as 0|1)
+    return {...body,position:{x:center.x+velocity.x*sample.time+p.x,y:center.y+velocity.y*sample.time+p.y},
       velocity:{x:velocity.x+v.x,y:velocity.y+v.y}}
   })
 }
