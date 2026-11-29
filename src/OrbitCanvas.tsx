@@ -257,7 +257,7 @@ export function OrbitCanvas(props:Props) {
     }
     const elapsed=previousFrame.current?Math.max(0,now-previousFrame.current):16
     previousFrame.current=now
-    const amount=window.matchMedia('(prefers-reduced-motion: reduce)').matches?1:1-Math.exp(-Math.min(elapsed,50)/65)
+    const amount=document.documentElement.dataset.quiet==='true'||window.matchMedia('(prefers-reduced-motion: reduce)').matches?1:1-Math.exp(-Math.min(elapsed,50)/65)
     const c=camera.current,t=target.current
     const scale=c.scale+(t.scale-c.scale)*amount
     camera.current=anchor&&!d&&!pan.current?{
@@ -361,7 +361,7 @@ export function OrbitCanvas(props:Props) {
           e.currentTarget.setPointerCapture(e.pointerId)
           return
         }
-        e.preventDefault();e.currentTarget.focus();props.pause()
+        e.preventDefault();e.currentTarget.focus({preventScroll:true});props.pause()
         if(body)props.setSelected(body.id)
         const camera={...frame.camera}
         drag.current={pointer:e.pointerId,id:body?.id,pixel:point,now:point,

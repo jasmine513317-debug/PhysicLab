@@ -32,7 +32,7 @@ test('inspects independent 3D models on the mechanics, electric and orbital benc
 test('switches between the two optical models on mobile',async({page})=>{
   await page.setViewportSize({width:390,height:844})
   await page.goto('/lab?extension=optics-builder')
-  await expect(page.getByRole('img',{name:'三维光路装置'})).toBeVisible()
+  await expect(page.getByRole('group',{name:'三维光路装置'})).toBeVisible()
   await page.getByRole('button',{name:'双缝干涉',exact:true}).click()
   await expect(page.getByRole('img',{name:'三维双缝实验装置'})).toBeVisible()
   const left=await page.getByRole('img',{name:'三维双缝实验装置'}).boundingBox()

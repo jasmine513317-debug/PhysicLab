@@ -24,6 +24,7 @@ const directions:{domain:Domain;href:string;index:string;code:string;note:string
 
 export function ExperimentChooser({groups}:{groups:readonly {domain:Domain;items:readonly {title:string;url:string}[]}[]}) {
   const [query,setQuery]=useState('')
+  const [level,setLevel]=useState('')
   const keyword=query.trim().toLowerCase()
   const opticsUrls=new Set([extensionUrl('thin-lens'),extensionUrl('optics-builder')])
   const optics=groups.flatMap(group=>group.items.filter(item=>opticsUrls.has(item.url)))
@@ -31,7 +32,8 @@ export function ExperimentChooser({groups}:{groups:readonly {domain:Domain;items
     ...(domain.id==='astrophysics'?spatialModels.map(([id,title])=>({title,url:appUrl('/lab?new=1&space=astronomy&spaceModel='+id)})):[]),
     ...items.filter(item=>!opticsUrls.has(item.url)),
   ]})),{id:'optics',name:'光学',note:'搭建几何光路，或比较双缝干涉条纹。',items:optics}].map(group=>({...group,
-    items:group.items.filter(item=>item.title.toLowerCase().includes(keyword)||group.name.toLowerCase().includes(keyword)),
+    items:group.items.map(item=>({...item,level:/三体|黑洞|坍缩|捕获|飞掠|混沌|干涉|自由接线|感应|速度选择|加速器/.test(item.title)?'进阶':'基础'}))
+      .filter(item=>(!level||item.level===level)&&(item.title.toLowerCase().includes(keyword)||group.name.toLowerCase().includes(keyword))),
   }))
   const visible=modelGroups.filter(group=>group.items.length)
   return <div className="sheet-page"><section className="experiment-chooser page-width paper" aria-labelledby="experiment-chooser-title">
@@ -82,10 +84,13 @@ export function ExperimentChooser({groups}:{groups:readonly {domain:Domain;items
     <section className="chooser-index" aria-labelledby="experiment-models-title">
       <div className="chooser-index-head">
         <h2 id="experiment-models-title">基础模型与实验模板</h2>
-        <label className="chooser-search">查找模型<input type="search" value={query} onChange={e=>setQuery(e.target.value)} placeholder="例如 浮力、滑轮、电路"/></label>
+        <div className="chooser-index-filters">
+          <label className="chooser-search">查找模型<input type="search" autoFocus={location.hash==='#experiment-models-title'} value={query} onChange={e=>setQuery(e.target.value)} placeholder="例如 浮力、滑轮、电路"/></label>
+          <label className="chooser-search">模板难度<select value={level} onChange={e=>setLevel(e.target.value)}><option value="">全部</option><option>基础</option><option>进阶</option></select></label>
+        </div>
       </div>
       <div className="chooser-details">
-        {visible.map(({id,name,note,items},index)=><details key={id+Boolean(keyword)} data-domain={id} open={keyword?true:undefined}>
+        {visible.map(({id,name,note,items},index)=><details key={id+Boolean(keyword||level)} data-domain={id} open={keyword||level?true:undefined}>
           <summary><span className="chooser-detail-index" aria-hidden="true">{String(index+1).padStart(2,'0')}</span>{name}<span className="chooser-detail-count" aria-hidden="true">{String(items.length).padStart(2,'0')}</span></summary>
           <div className="chooser-detail-body">
             <p>{note}</p>

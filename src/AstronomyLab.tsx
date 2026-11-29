@@ -12,6 +12,7 @@ import { ExperimentData } from './ExperimentData'
 import { formatNumber } from './numberFormat'
 import { runSimulationFrames } from './simulation'
 import { ApparatusViewport } from './ApparatusViewport'
+import { DataDock } from './DataDock'
 import { orbitModel } from './workbenchModels'
 import './astronomy.css'
 
@@ -374,6 +375,7 @@ function AstronomyEditor({initial,initiallySaved,active,updateSavedAddress}:{ini
           </div>
           {simulation?.stopped&&<p role="status" className="astronomy-stop">{simulation.stopped}</p>}
         </section>
+        {(system||orbit)&&<DataDock title="轨道数据" preferenceKey="orbit">
         {system&&<section className="astronomy-analysis" aria-label="多体系统"><h2>多体系统 · {system.bodies.length} 个天体</h2><p>所有天体相互施加引力。新增天体采用绕主天体的局部轨道初速度，后续轨迹由相互引力决定，不再套用固定双体椭圆。</p>
           <Disclosure title="数值诊断"><dl className="astronomy-invariants">
             <div><dt>质心系总能量</dt><dd>{format(system.energy())} M☉·AU²/年²</dd></div>
@@ -383,6 +385,7 @@ function AstronomyEditor({initial,initiallySaved,active,updateSavedAddress}:{ini
           </dl></Disclosure>
         </section>}
         {orbit&&<Disclosure title="开普勒定律与轨道数据"><OrbitAnalysis key={generation} orbit={orbit}/></Disclosure>}
+        </DataDock>}
       </div>
 
       <aside className="astronomy-sidebar" aria-label="天体参数">

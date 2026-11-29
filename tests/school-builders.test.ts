@@ -47,3 +47,13 @@ it('conserves rope length, force and energy in ideal tackle configurations',()=>
     expect((model.load+model.effort*r.supports**2)*v*v/2).toBeCloseTo(model.gravity*(model.effort*r.effortTravel-model.load*r.loadTravel))
   }
 })
+
+it('releases a repositioned pulley from rest and respects the remaining travel',()=>{
+  const start={load:3,effort:2,gravity:9.81,moving:1,anchor:'moving' as const,initialTravel:.08}
+  const before=tackle(start)
+  expect(before.loadTravel).toBe(.08)
+  expect(before.effortTravel).toBeCloseTo(.24)
+  const end=tackle(start,before.maxTime+1)
+  expect(end.effortTravel).toBeCloseTo(.68)
+  expect(tackle({...start,initialTravel:0},0).loadTravel).toBe(0)
+})

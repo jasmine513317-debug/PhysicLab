@@ -41,6 +41,7 @@ function landing(scene:Experiment,body:BodyConfig) {
 }
 export function AnalysisPanel({scene,results,selected,select,baseline,setBaseline,replay,externalForceApplied,onClose,interventions,settings,onSettings}:Props) {
   const [tab,setTab]=useState<Tab>('Position')
+  const [focusedSample,focusSample]=useState<{time:number}>()
   const [systemMomentum,setSystemMomentum]=useState(true)
   const [collapsed,setCollapsed]=useState(false)
   const [full,setFull]=useState(false)
@@ -153,10 +154,10 @@ export function AnalysisPanel({scene,results,selected,select,baseline,setBaselin
         <label>终点 (s) <input aria-label="分析终点时间" type="number" min="0" step="any" value={range.end} onChange={e=>setRange({...range,end:e.target.value})}/></label>
         {events.length>0&&<details><summary>干预 {events.length} 次</summary><ul>{events.map((event,i)=><li key={i}>{event.time.toFixed(3)} s · {{
           continuous:'持续力调整',timed:'定时力设置',impulse:'瞬时冲量',velocity:'人工覆盖速度',
-        }[event.input.kind]}</li>)}</ul></details>}
+        }[event.input.kind]} <button type="button" className="text-button" onClick={()=>{focusSample({time:event.time});setTab('Variables')}}>查看此干预的样本</button></li>)}</ul></details>}
       </div>
       {tab==='Variables'?<ExperimentData title={scene.title} mode={scene.physicalMode==='free'?'自由干预':'严格物理'}
-        settings={settings} onSettings={onSettings}
+        settings={settings} onSettings={onSettings} focusSample={focusedSample}
         variables={canCompare?[...selectedVariables,['theoryY','解析 Y 坐标','m','理论'],['errorY','Y 位置误差','m','误差']]:selectedVariables}
         subjects={bodies.map(item=>({id:item.id,name:item.name,rows:rows(item)}))} markers={events.map(event=>event.time)}/>
       :tab==='Compare'?<div className="comparison">

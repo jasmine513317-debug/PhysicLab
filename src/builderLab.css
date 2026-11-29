@@ -31,6 +31,9 @@
 .builder-readings table {width:100%;border-collapse:collapse;text-align:left;font-size:12px;font-variant-numeric:tabular-nums}
 .builder-readings :is(th,td) {padding:7px 4px;border-top:1px solid var(--line)}
 .builder-message {color:var(--soft);margin-bottom:10px}
+.builder-challenge {margin-top:10px;color:var(--dim);font-size:13px}
+.builder-challenge summary {width:fit-content;cursor:pointer;color:var(--accent)}
+.builder-challenge p {margin-top:6px}
 @media (max-width:760px) {
   .builder-layout {grid-template-columns:minmax(0,1fr)}
   .builder-main {display:contents}

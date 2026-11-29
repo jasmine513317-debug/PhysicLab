@@ -1,10 +1,13 @@
 import type { ReactNode } from 'react'
+import { DataDock } from './DataDock'
 export function BuilderLayout({stage,settings,readings}:{stage:ReactNode;settings:ReactNode;readings:ReactNode}) {
   return <div className="builder-layout">
     <div className="builder-main"><section className="astronomy-stage" aria-label="实验画布">{stage}</section>
-      <section className="astronomy-analysis builder-readings" aria-label="实时读数"><h2>实时读数</h2>{readings}</section>
     </div>
     <aside className="astronomy-sidebar builder-settings" aria-label="模型设置">{settings}</aside>
+    <div className="builder-data"><DataDock title="实验数据" preferenceKey="builders" defaultOpen>
+      <section className="builder-readings" aria-label="实时读数"><h2>实时读数</h2>{readings}</section>
+    </DataDock></div>
   </div>
 }
 

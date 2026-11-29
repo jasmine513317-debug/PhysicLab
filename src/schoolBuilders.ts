@@ -94,14 +94,17 @@ export function interference({wavelength,slitGap,slitWidth,screenDistance}:Optic
   return (b===0?1:Math.sin(b)/b)**2*Math.cos(phase)**2
 }
 
-export const tackleSettings=z.object({load:bounded(.1,100),effort:bounded(.1,100),gravity:bounded(0,20),moving:z.number().int().min(0).max(4),anchor:z.enum(['fixed','moving'])})
+export const tackleSettings=z.object({load:bounded(.1,100),effort:bounded(.1,100),gravity:bounded(0,20),moving:z.number().int().min(0).max(4),anchor:z.enum(['fixed','moving']),initialTravel:bounded(-.68,.68).optional()})
 export type Tackle=z.infer<typeof tackleSettings>
-export function tackle({load,effort,gravity,moving,anchor}:Tackle,time=0) {
+export function tackle({load,effort,gravity,moving,anchor,initialTravel=0}:Tackle,time=0) {
   const supports=moving===0?1:2*moving+Number(anchor==='moving')
   const acceleration=gravity*(supports*effort-load)/(load+effort*supports**2)
   const tension=effort*(gravity-supports*acceleration)
-  const maxTime=acceleration===0?Infinity:Math.sqrt(2*.68/(Math.abs(acceleration)*supports))
+  const travelLimit=.68/supports
+  const start=Math.max(-travelLimit,Math.min(travelLimit,initialTravel))
+  const remaining=travelLimit-Math.sign(acceleration)*start
+  const maxTime=acceleration===0?Infinity:Math.sqrt(2*remaining/Math.abs(acceleration))
   const travel=Math.min(time,maxTime)
-  const loadTravel=acceleration*travel**2/2
-  return {supports,acceleration,tension,loadTravel,effortTravel:supports*loadTravel,maxTime}
+  const loadTravel=start+acceleration*travel**2/2
+  return {supports,acceleration,tension,loadTravel,effortTravel:supports*loadTravel,maxTime,travelLimit,start}
 }

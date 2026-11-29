@@ -1,5 +1,5 @@
 import { ArrowRight,Atom } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState,type ReactNode } from 'react'
 import { animateSpace } from './space'
 import planet from './planet.jpg'
 import atmosphere from './atmosphere.jpg'
@@ -8,7 +8,7 @@ import './splash.css'
 
 export const startupSteps = ['应用资源', '物理核心', '实验环境'] as const
 
-export function SplashScreen({ completed=0, leaving=false, storageUnavailable=false, ready=false }: {completed?: number; leaving?: boolean;storageUnavailable?:boolean;ready?:boolean}) {
+export function SplashScreen({ completed=0, leaving=false, storageUnavailable=false, ready=false,children }: {completed?: number; leaving?: boolean;storageUnavailable?:boolean;ready?:boolean;children?:ReactNode}) {
   const canvas = useRef<HTMLCanvasElement>(null)
   const atmosphereMotion=useRef<HTMLDivElement>(null)
   const [planetFailed,setPlanetFailed]=useState(false)
@@ -16,7 +16,7 @@ export function SplashScreen({ completed=0, leaving=false, storageUnavailable=fa
   useEffect(() => {
     if (canvas.current&&atmosphereMotion.current) return animateSpace(canvas.current,atmosphereMotion.current)
   }, [])
-  return <main className="launch-transition" id={ready?'app-content':undefined}>
+  return <main className={ready?'launch-transition launch-home':'launch-transition'} id={ready?'app-content':undefined}>
     <section className={'launch' + (leaving ? ' launch-leaving' : '')} aria-label="PhysicLab">
       <div className={'launch-space'+(atmosphereFailed?' launch-texture-failed':'')} aria-hidden="true">
         <div className="launch-nebula"/>
@@ -40,5 +40,6 @@ export function SplashScreen({ completed=0, leaving=false, storageUnavailable=fa
         <div className="launch-progress" style={{width: completed / startupSteps.length * 100 + '%'}}/>
       </div>}
     </section>
+    {children}
   </main>
 }

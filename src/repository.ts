@@ -48,7 +48,10 @@ async function transaction<T>(mode: IDBTransactionMode, operation: (store:IDBObj
     return await new Promise<T>((resolve,reject) => {
       const tx = db.transaction(storeName,mode)
       const request = operation(tx.objectStore(storeName))
-      tx.oncomplete = () => resolve(request.result)
+      tx.oncomplete = () => {
+        if(mode==='readwrite'&&typeof window!=='undefined')window.dispatchEvent(new Event('physiclab:saved'))
+        resolve(request.result)
+      }
       tx.onabort = () => reject(tx.error ?? new Error('实验存储操作已中断。'))
     })
   } finally { db.close() }

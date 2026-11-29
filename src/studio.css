@@ -1,0 +1,151 @@
+:root {
+  --background:#0b0e14;--sidebar:#111722;--panel:#171f2b;--raised:#202b39;--hover:#243247;
+  --canvas:#0d131d;--line:#293442;--line-strong:#47586e;
+  --text:#f2f5fa;--soft:#c6cfdb;--dim:#a2adbc;--subtle:#8492a4;--muted-token:#6e7a8b;
+  --accent:#8bb9ff;--accent-ink:#101b2a;--trajectory:#8bb9ff;--energy:#e9bb70;--warning:#f08080;--field:#72cfa5;
+  --selected-bg:#263d5d;--selected-ink:#edf5ff;--selected-border:#537bad;
+  --plate-top:var(--panel);--plate-bottom:var(--panel);--plate-line:var(--line);
+  --sidebar-width:228px;--studio-top:52px;--motion-panel:220ms;--motion-layout:260ms;
+}
+.studio-shell .app-sidebar {background:var(--sidebar)}
+.studio-shell .studio-topbar {position:sticky;top:0;margin-left:var(--sidebar-width);z-index:21;display:flex;align-items:center;gap:10px;height:var(--studio-top);padding:0 14px;border-bottom:1px solid var(--line);background:var(--background);backdrop-filter:none}
+.studio-shell .app-content {margin-left:var(--sidebar-width)}
+.studio-shell .lab {height:calc(100dvh - var(--studio-top))}
+.studio-path {color:var(--dim);font-size:13px;white-space:nowrap}
+.studio-topbar .mobile-brand {display:flex;align-items:center;gap:7px;font-size:15px;font-weight:700}
+.studio-path::before {content:'/';margin-right:10px;color:var(--subtle)}
+.studio-save {margin-left:auto;color:var(--dim);font-size:12px;white-space:nowrap}
+.studio-settings {position:absolute;right:12px;top:calc(100% + 8px);display:grid;gap:10px;width:min(300px,calc(100vw - 24px));padding:16px;background:var(--raised);border:1px solid var(--line-strong);border-radius:10px;box-shadow:var(--shadow-menu);font-size:13px}
+.sidebar-browse {margin:12px}
+.studio-shell .studio-collapse {display:inline-flex}
+.studio-shell .mobile-menu {display:none}
+.studio-shell[data-immersive=true] :is(.app-sidebar,.sidebar-scrim,.studio-path,.studio-save,.studio-topbar>a,.studio-topbar>.mobile-menu,.studio-collapse) {display:none}
+.studio-shell[data-immersive=true] :is(.app-content,.studio-topbar) {margin-left:0}
+.studio-shell[data-immersive=true] .studio-topbar {justify-content:flex-end}
+.studio-shell[data-immersive=true][data-tools=false] :is(.geometry-settings,.astronomy-sidebar,.builder-settings,.electric-sidebar,.spatial-properties,.inspector-wrap,.lab-command) {display:none}
+.studio-shell[data-immersive=true][data-tools=false] :is(.geometry-workarea,.astronomy-workbench,.builder-layout,.electric-workbench) {grid-template-columns:minmax(0,1fr)}
+.studio-shell[data-immersive=true] :is(.geometry-stage,.astronomy-viewport,.electric-viewport) {height:clamp(330px,67dvh,1000px)}
+@media (min-width:901px) {
+ .studio-shell[data-compact=true] {--sidebar-width:68px}
+ .studio-shell .app-sidebar {width:var(--sidebar-width);align-items:stretch;visibility:visible;transform:none}
+ .studio-shell[data-compact=true] :is(.sidebar-kicker,.sidebar-brand-text,.sidebar-nav-label,.sidebar-nav a span,.sidebar-new span,.sidebar-scroll,.sidebar-footer) {display:none}
+ .studio-shell[data-compact=true] :is(.sidebar-brand-row,.sidebar-nav a,.sidebar-new) {justify-content:center}
+}
+@media (max-width:900px) {
+ .studio-shell .studio-topbar,.studio-shell .app-content {margin-left:0}
+ .studio-shell .mobile-menu {display:inline-flex}
+ .studio-shell .studio-collapse,.studio-save,.studio-path {display:none}
+ .studio-shell .mobile-brand {margin-right:auto}
+}
+:root[data-quiet=true] *, :root[data-quiet=true] *::before,:root[data-quiet=true] *::after {animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
+.sheet-page {background:var(--background);min-height:calc(100dvh - var(--studio-top))}
+.paper {
+  --background:#0b0e14;--panel:#171f2b;--raised:#202b39;--hover:#243247;--line:#293442;--line-strong:#47586e;
+  --subtle:#8492a4;--dim:#a2adbc;--soft:#c6cfdb;--text:#f2f5fa;
+  --selected-bg:#263d5d;--selected-ink:#edf5ff;--selected-border:#537bad;--accent:#8bb9ff;--accent-ink:#101b2a;
+  --warning:#f08080;--warning-panel:#2c1e20;--warning-line:#664247;
+}
+.paper [data-domain=mechanics]{--domain:var(--energy)}
+.paper [data-domain=electromagnetism]{--domain:var(--field)}
+.paper [data-domain=astrophysics]{--domain:var(--trajectory)}
+.paper :is(.page-kicker,.page-deck,.ledger-meta,.section-label){color:var(--dim)}
+.paper .page-mast {border-width:1px}
+.paper .page-mast h1 {font-size:clamp(34px,5vw,58px);font-family:var(--font-sans);letter-spacing:-.04em}
+.paper .page-meta dt {color:var(--dim)}
+.paper .ledger-row:hover,.paper .chooser-band:hover {background:var(--raised)}
+.paper .ledger-row:hover .ledger-num {color:var(--dim)}
+.paper .chooser-band-dark,.paper .chooser-band-dark:hover {background:#152238;border-color:#364963}
+.paper .chooser-triptych {background:var(--panel);border-color:var(--line)}
+.paper .chooser-column,.paper .chooser-column .chooser-enter {border-color:var(--line)}
+.paper .chooser-column:hover {background:var(--raised)}
+.paper .chooser-figure {-webkit-text-stroke-color:var(--line-strong)}
+.paper :is(.chooser-desc,.chooser-code,.chooser-note) {color:var(--dim)}
+.paper .chooser-index-filters {display:flex;flex-wrap:wrap;gap:8px 12px;min-width:0}
+.paper .chooser-search {min-width:0;color:var(--dim)}
+.paper .chooser-search input {background:var(--panel);color:var(--text);border-color:var(--line-strong);min-width:0}
+.paper .chooser-search input:focus {background:var(--raised);border-color:var(--accent);outline:2px solid var(--accent);outline-offset:2px}
+.paper ::selection {background:var(--selected-bg);color:var(--text)}
+.studio-shell .analysis-panel {background:var(--panel)}
+.studio-shell .geometry-studio {width:calc(100% - 32px);max-width:none;padding-top:14px}
+.studio-shell .geometry-studio .page-mast {margin-bottom:12px;padding:8px 0 14px}
+.studio-shell .geometry-studio .page-mast h1 {font-size:clamp(26px,3vw,40px)}
+.studio-shell .geometry-stage {height:clamp(340px,61dvh,880px)}
+.studio-shell .geometry-preview {position:relative}
+.studio-shell .geometry-preview .geometry-toolbar {position:absolute;z-index:2;top:9px;left:9px;right:9px;min-height:40px;border:1px solid var(--line);border-radius:var(--radius-md)}
+.studio-shell .geometry-settings[hidden] {display:none}
+.studio-shell .geometry-workarea[data-inspector=false] {grid-template-columns:minmax(0,1fr)}
+.studio-shell .geometry-toolbar {flex-wrap:wrap;justify-content:flex-start}
+.studio-shell .geometry-inspect {order:3;margin-left:auto}
+.studio-shell :is(.geometry-toolbar,.geometry-caption,.astronomy-toolbar,.astronomy-status,.electric-toolbar,.spatial-controls) {background:var(--panel)}
+.studio-shell :is(.geometry-group,.astronomy-sidebar section) h2::before {content:none}
+.studio-shell .page-width {min-width:0}
+@media(min-width:1101px){
+ .studio-shell :is(.geometry-workarea,.astronomy-workbench,.electric-workbench,.builder-layout){grid-template-columns:minmax(0,1fr) var(--studio-inspector)}
+ .studio-shell .workbench>.inspector-wrap {width:var(--studio-inspector)}
+ .studio-shell .spatial-view[data-properties=true]:not([data-circuit-settings]) .spatial-canvas {width:calc(100% - var(--studio-inspector))}
+ .studio-shell .spatial-view[data-properties=true]:not([data-circuit-settings]) .spatial-camera {right:var(--studio-inspector)}
+ .studio-shell .spatial-view[data-properties=true]:not([data-circuit-settings]) .spatial-properties {top:8px;width:calc(var(--studio-inspector) - 8px)}
+ .studio-shell[data-immersive=true][data-tools=false] .spatial-view[data-properties=true] .spatial-canvas {width:100%;height:100%}
+}
+.launch-transition.launch-home {position:relative;inset:auto;z-index:auto;background:var(--background)}
+.launch-home .launch {position:relative;min-height:100svh}
+.studio-home-body {max-width:1160px;margin:auto;padding:clamp(24px,6vw,72px);display:grid;gap:48px;color:var(--text)}
+.studio-home-section {display:grid;gap:16px;min-width:0}
+.studio-home-heading {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;padding-bottom:10px;border-bottom:1px solid var(--line)}
+.studio-home-heading h2 {font-size:clamp(23px,3vw,34px);font-weight:650}
+.studio-home-heading a,.studio-home-domains a {display:flex;align-items:center;gap:8px;color:var(--accent)}
+.studio-home-domains {display:flex;flex-wrap:wrap;gap:8px}
+.studio-home-domains a {padding:9px 13px;border:1px solid var(--line);border-radius:var(--radius-md)}
+.studio-home-featured {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:12px}
+.studio-home-featured a {display:grid;gap:9px;padding:18px;background:var(--panel);border:1px solid var(--line);border-radius:10px}
+.studio-home-featured svg {color:var(--accent)}
+.studio-home-featured span,.studio-home-section p,.studio-home-recent span {font-size:13px;color:var(--dim)}
+.studio-home-recent a {display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;padding:12px 0;border-bottom:1px solid var(--line)}
+.studio-filters {display:flex;flex-wrap:wrap;gap:10px;margin:0 0 16px}
+.studio-filters label {display:flex;align-items:center;gap:8px;color:var(--dim);font-size:13px;min-width:0}
+.studio-filters input {max-width:100%;background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:var(--radius-sm);padding:7px 9px}
+.studio-experiment-description {font-size:13px;color:var(--dim);margin:4px 0}
+.data-dock {min-width:0;background:var(--panel);border:1px solid var(--line);border-radius:var(--radius-md);overflow:hidden}
+.data-dock-toggle {width:100%;min-height:38px;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 13px;color:var(--text);font-size:13px;font-weight:600;text-align:left}
+.data-dock-toggle:hover {background:var(--hover)}
+.data-dock-toggle[aria-expanded=true] svg {transform:rotate(180deg)}
+.data-dock-header {display:flex;align-items:center}
+.data-dock-header>.icon {flex:none;margin-inline:6px}
+.data-dock-dialog:not(:modal) {position:static;width:100%;max-width:none;margin:0;padding:0;color:inherit;background:transparent;border:0}
+.data-dock-dialog:modal {inset:0;margin:auto;width:min(1120px,calc(100vw - 24px));max-width:none;max-height:calc(100dvh - 24px);padding:0;color:var(--text);background:var(--panel);border:1px solid var(--line-strong);border-radius:var(--radius-lg)}
+.data-dock-dialog::backdrop {background:#050810c9}
+.data-dock-large-header:not([hidden]) {display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 12px}
+.data-dock-dialog:modal .data-dock-body {height:auto!important;max-height:calc(100dvh - 90px)!important}
+.data-dock-dialog:modal :is(.extended-chart,.data-plot) {height:clamp(230px,49dvh,520px)}
+.data-dock-resizer {display:grid;place-items:center;height:16px;cursor:ns-resize;touch-action:none;user-select:none}
+.data-dock-resizer::before {content:'';width:34px;height:3px;border-radius:3px;background:var(--line-strong)}
+.data-dock-resizer:hover::before,.data-dock-resizer:focus-visible::before {background:var(--accent)}
+.data-dock-resizer:focus-visible {outline-offset:-2px}
+.data-dock-body {display:grid;align-content:start;gap:10px;padding:10px;min-width:0;overflow:auto;border-top:1px solid var(--line)}
+.data-dock-body[hidden] {display:none}
+.data-view-switch,.data-page-controls {display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.data-view-switch button[aria-pressed=true] {color:var(--selected-ink);background:var(--selected-bg);border-color:var(--selected-border)}
+.data-samples {display:grid;gap:8px;min-width:0}
+.data-samples-scroll {overflow:auto;max-height:300px;border:1px solid var(--line);border-radius:var(--radius-md)}
+.data-samples-scroll table {width:100%;border-collapse:separate;border-spacing:0;font:12px var(--font-mono);font-variant-numeric:tabular-nums;white-space:nowrap}
+.data-samples-scroll :is(td,th) {padding:8px 10px;text-align:right;border-bottom:1px solid var(--line)}
+.data-samples-scroll thead th {position:sticky;top:0;background:var(--raised);color:var(--text)}
+.data-samples tbody th,.data-page-controls span {color:var(--dim)}
+.data-samples tr[data-event-sample=true] {background:var(--selected-bg)}
+.data-dock-dialog:modal .data-samples-scroll {max-height:52dvh}
+.extended-lab>.data-dock {margin-top:12px}
+.electric-stage>.data-dock {margin:10px}
+.spatial-workbench>.data-dock {flex:none;border-radius:0}
+.builder-data {grid-column:1/-1;min-width:0}
+.builder-data .builder-readings {padding:0}
+@media(max-width:760px){.data-dock-toggle{min-height:44px}.data-dock-resizer{height:24px}}
+@media(max-width:700px){
+ .studio-shell .workbench>.inspector-wrap {top:auto;bottom:6px;width:calc(100% - 12px);max-height:min(58dvh,540px)}
+ .studio-shell .studio-topbar .icon {min-width:40px;min-height:40px}
+ .studio-shell .studio-topbar {gap:5px;padding-inline:8px}
+}
+@media(max-width:760px){
+ .studio-shell .geometry-studio {width:calc(100% - 22px)}
+ .studio-shell .geometry-stage {height:clamp(270px,54dvh,620px)}
+ .studio-shell .geometry-tool {min-height:44px}
+}

@@ -5,7 +5,7 @@ import { interference,opticalLabels,tackle,traceRays,type Optics,type Tackle } f
 export function beam(model:Apparatus,points:Vector[],color='#eac78c',width=2,dash?:string) {
   model.lines.push({points,color,width,dash})
 }
-export function pulleyModel(settings:Tackle,time:number,trails:boolean,atwoodDisplacement?:number) {
+export function pulleyAssembly(settings:Tackle,time:number,trails:boolean,atwoodDisplacement?:number) {
   const model=apparatus(),state=tackle(settings,time)
   const radius=.42,high=2.8,low=-1.4+(atwoodDisplacement??state.loadTravel)*1.6
   const x0=-state.supports*radius-1.2,startLow=state.supports%2===1
@@ -40,16 +40,23 @@ export function pulleyModel(settings:Tackle,time:number,trails:boolean,atwoodDis
   box(model.faces,[x,end-.36,0],[.69,.59,.59],'#b78959')
   model.labels.push({point:[loadX,low-1.52,0],text:'载荷'},{point:[x,end-.9,0],text:'配重'})
   if(trails){
-    beam(model,[[loadX-.62,-2.34,0],[loadX-.62,low-.94,0]],'#86dfeb',2,'4 4')
-    beam(model,[[x+.56,-.61,0],[x+.56,end-.36,0]],'#f4cb96',2,'4 4')
+    beam(model,[[loadX-.62,-2.34+state.start*1.6,0],[loadX-.62,low-.94,0]],'#86dfeb',2,'4 4')
+    beam(model,[[x+.56,-.61-state.start*state.supports*1.6,0],[x+.56,end-.36,0]],'#f4cb96',2,'4 4')
   }
-  return model
+  return {model,load:[loadX,low-.94,.34] as Vector,effort:[x,end-.36,.3] as Vector,
+    fixed:[x0,3.32,.2] as Vector,moving:[x0,low-.52,.25] as Vector}
 }
 
+export function pulleyModel(settings:Tackle,time:number,trails:boolean,atwoodDisplacement?:number) {
+  return pulleyAssembly(settings,time,trails,atwoodDisplacement).model
+}
+
+export function opticalScale(settings:Optics) {
+  return 18/(Math.max(7,...settings.elements.map(p=>p.x+1))+settings.distance)
+}
 export function opticalModel(settings:Optics) {
   const model=apparatus()
-  const end=Math.max(7,...settings.elements.map(p=>p.x+1)),full=end+settings.distance
-  const x=(distance:number)=>-9+18*(distance+settings.distance)/full
+  const x=(distance:number)=>-9+opticalScale(settings)*(distance+settings.distance)
   const yScale=Math.min(1,2.7/Math.max(1,...settings.elements.map(p=>p.size),Math.abs(settings.height)))
   box(model.faces,[0,-3.5,0],[19,.24,1.32],'#4e6479')
   beam(model,[[-9,0,0],[9,0,0]],'#617b91',1,'5 5')

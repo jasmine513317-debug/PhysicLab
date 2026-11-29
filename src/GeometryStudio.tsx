@@ -99,6 +99,7 @@ export function GeometryStudio() {
   const [error,setError]=useState('')
   const [storageError,setStorageError]=useState(false)
   const [saving,setSaving]=useState(false)
+  const [inspect,setInspect]=useState(true)
   const filePick=useRef<HTMLInputElement>(null)
   const isSurface=project.mode==='surface', isBezier=project.mode==='bezier'
   const path=useMemo(()=>result(()=>geometryPaths(project)),[project])
@@ -107,9 +108,23 @@ export function GeometryStudio() {
   const previewError=(mesh?.error||path.error)||(!isSurface&&!path.value?.some(points=>points.length)?'当前设置下没有可绘制的点。':'')
   const index=project.nodes.length?Math.max(0,Math.min(selected,project.nodes.length-1)):-1
   const node=project.nodes[index]
+  const measuredPaths=path.value??[]
+  const length=measuredPaths.reduce((sum,points)=>sum+points.reduce((total,p,i)=>i?total+Math.hypot(p.x-points[i-1].x,p.y-points[i-1].y):total,0),0)
+  const perimeter=measuredPaths[0]
+  const area=isBezier&&project.closed&&perimeter?.length>2?Math.abs(perimeter.reduce((sum,p,i)=>{
+    const next=perimeter[(i+1)%perimeter.length]
+    return sum+p.x*next.y-next.x*p.y
+  },0))/2:undefined
+  const curvature=measuredPaths.reduce((maximum,points)=>points.reduce((peak,p,i)=>{
+    const a=points[i-1],b=points[i+1]
+    if(!a||!b)return peak
+    const ux=p.x-a.x,uy=p.y-a.y,vx=b.x-p.x,vy=b.y-p.y
+    const product=Math.hypot(ux,uy)*Math.hypot(vx,vy)*Math.hypot(b.x-a.x,b.y-a.y)
+    return product>1e-15?Math.max(peak,2*Math.abs(ux*vy-uy*vx)/product):peak
+  },maximum),0)
 
   useEffect(()=>{
-    try {localStorage.setItem(draftKey,JSON.stringify(project));setStorageError(false)}
+    try {localStorage.setItem(draftKey,JSON.stringify(project));setStorageError(false);window.dispatchEvent(new Event('physiclab:saved'))}
     catch {setStorageError(true)}
   },[project])
 
@@ -176,9 +191,10 @@ export function GeometryStudio() {
       </div>
     </div>
     {(error||storageError)&&<p className="error-banner geometry-message" role="alert">{error||'浏览器暂时无法保存草稿。可以导出 JSON 保留几何。'}</p>}
-    <div className="geometry-workarea">
+    <div className="geometry-workarea" data-inspector={inspect}>
       <section className="geometry-preview" aria-label="几何预览">
         <div className="geometry-toolbar">
+          <button type="button" className="geometry-tool geometry-inspect" aria-pressed={inspect} onClick={()=>setInspect(!inspect)}>几何属性</button>
           <div role="group" aria-label={isSurface?'曲面操作':'曲线操作'}>
             {isSurface?<>
               <button className="geometry-tool" aria-pressed={!surface.pan} onClick={()=>setSurface({...surface,pan:false})}>旋转</button>
@@ -205,10 +221,12 @@ export function GeometryStudio() {
           {isBezier&&tool==='draw'&&<span>拖动绘制新路径，原路径可撤销。</span>}
           {isBezier&&tool==='node'&&<span>点击画布添加节点，拖动节点或控制柄。</span>}
           {isSurface&&<span>几何预览 · 无动力学</span>}
+          {!isSurface&&<span>采样长度 {length.toFixed(3)}{area===undefined?'':' · 有向面积绝对值 '+area.toFixed(3)}{curvature>0?' · 采样最大曲率 '+curvature.toPrecision(3):''}</span>}
+          {isBezier&&node&&<span>节点 X {node.point.x.toFixed(3)} · Y {node.point.y.toFixed(3)}</span>}
         </div>
       </section>
 
-      <aside className="geometry-settings" aria-label="几何参数">
+      <aside className="geometry-settings" aria-label="几何参数" hidden={!inspect}>
         <section className="geometry-group">
           <h2>{geometryModes.find(([mode])=>mode===project.mode)?.[1]}</h2>
           <TextField label="几何名称" value={project.title} change={title=>patch({title})} max={70}/>

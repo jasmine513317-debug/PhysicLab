@@ -5,10 +5,12 @@ import './apparatus.css'
 export type Apparatus={faces:Face[];lines:{points:Vector[];color:string;width?:number;dash?:string}[];labels:{point:Vector;text:string}[]}
 export const apparatus=():Apparatus=>({faces:[],lines:[],labels:[]})
 
-export function ApparatusViewport({model,label}:{model:Apparatus;label:string}) {
+export type ApparatusTarget={id:string;label:string;point:Vector;active?:boolean;activate?:()=>void;start?:()=>void;axis?:'x'|'y'|'z';move?:(meters:number)=>void;range?:{min:number;max:number;value:number}}
+
+export function ApparatusViewport({model,label,targets=[]}:{model:Apparatus;label:string;targets?:ApparatusTarget[]}) {
   const [view,setView]=useState(baseView)
   const [pan,setPan]=useState(false)
-  const pointer=useRef<{id:number;x:number;y:number;initial:typeof baseView}|undefined>(undefined)
+  const pointer=useRef<{id:number;x:number;y:number;initial:typeof baseView;target?:string;svgScale:number;moved:boolean}|undefined>(undefined)
   const uid=useId()
   const {project}=circuitCamera(view)
   const path=(vertices:Vector[])=>vertices.map(v=>{const p=project(v);return p.x+','+p.y}).join(' ')
@@ -22,14 +24,35 @@ export function ApparatusViewport({model,label}:{model:Apparatus;label:string}) 
       <button type="button" className="button compact" aria-label="缩小装置视角" onClick={()=>setView({...view,zoom:Math.max(view.zoom/1.2,.45)})}>−</button>
       <button type="button" className="button compact" onClick={()=>setView(baseView)}>复位</button>
     </div>
-    <svg viewBox="0 0 800 430" role="img" aria-label={label} onPointerDown={e=>{
+    <svg viewBox="0 0 800 430" role={targets.length?'group':'img'} aria-label={label} onPointerDown={e=>{
       if(e.button!==0||pointer.current)return
-      pointer.current={id:e.pointerId,x:e.clientX,y:e.clientY,initial:view}
+      const node=(e.target as Element).closest('[data-apparatus-target]')
+      const target=targets.find(t=>t.id===node?.getAttribute('data-apparatus-target'))
+      if(target&&!target.move)return
+      pointer.current={id:e.pointerId,x:e.clientX,y:e.clientY,initial:view,target:target?.id,svgScale:e.currentTarget.getScreenCTM()?.d||1,moved:false}
       e.currentTarget.setPointerCapture(e.pointerId)
     }} onPointerMove={e=>{
       const drag=pointer.current
       if(!drag||drag.id!==e.pointerId)return
       const dx=e.clientX-drag.x,dy=e.clientY-drag.y
+      if(drag.target){
+        const target=targets.find(t=>t.id===drag.target)
+        if(!target)return
+        const transform=circuitCamera(drag.initial).project
+        const axis=target.axis??'y',origin=transform([0,0,0])
+        const end=transform(axis==='x'?[1,0,0]:axis==='z'?[0,0,1]:[0,1,0])
+        const ax=end.x-origin.x,ay=end.y-origin.y
+        const length=Math.hypot(ax,ay)
+        if(length<1)return
+        const along=(dx*ax+dy*ay)/length
+        if(!drag.moved){
+          if(Math.abs(along)<3)return
+          drag.moved=true
+          target?.start?.()
+        }
+        target.move?.(along/(length*drag.svgScale))
+        return
+      }
       setView(pan?{...drag.initial,panX:drag.initial.panX+dx*800/e.currentTarget.clientWidth,panY:drag.initial.panY+dy*800/e.currentTarget.clientWidth}:
         {...drag.initial,yaw:drag.initial.yaw+dx*.6,pitch:Math.max(-80,Math.min(80,drag.initial.pitch-dy*.55))})
     }} onLostPointerCapture={()=>{pointer.current=undefined}}>
@@ -44,6 +67,21 @@ export function ApparatusViewport({model,label}:{model:Apparatus;label:string}) 
       {model.labels.map(({point,text},i)=>{
         const p=project(point)
         return <text key={i} x={p.x} y={p.y} textAnchor="middle">{text}</text>
+      })}
+      {targets.map(t=>{
+        const p=project(t.point)
+        return <g key={t.id} data-apparatus-target={t.id} data-draggable={Boolean(t.move)} tabIndex={0} role={t.move?'slider':'button'} aria-label={t.label} aria-pressed={t.move?undefined:t.active} data-selected={t.active}
+          aria-valuemin={t.range?.min} aria-valuemax={t.range?.max} aria-valuenow={t.range?.value}
+          aria-valuetext={t.range&&t.range.value.toFixed(3)} aria-orientation={t.move?(t.axis&&t.axis!=='y'?'horizontal':'vertical'):undefined}
+          onClick={t.activate} onKeyDown={e=>{
+            if(t.activate&&(e.key==='Enter'||e.key===' ')){e.preventDefault();t.activate()}
+            if(t.move&&['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.key)){
+              e.preventDefault();t.start?.();t.move(e.key==='ArrowUp'||e.key==='ArrowRight'?.04:-.04)
+            }
+          }}>
+          <circle cx={p.x} cy={p.y} r={t.move?19:16} fill="transparent"/>
+          <circle cx={p.x} cy={p.y} r={t.move?7:6} fill={t.active?'#ffd08d':'#172637'} stroke="#b9d9f4" strokeWidth="2"/>
+        </g>
       })}
     </svg>
   </div>

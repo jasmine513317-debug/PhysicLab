@@ -1,5 +1,5 @@
-import { Component, lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react'
-import { Activity, ArrowLeft, ArrowRight, ArrowUpRight, Atom, Check, CircleDot, Clock3, Copy, FolderOpen, HardDrive, Home as HomeIcon, LibraryBig, Menu, Orbit, Pencil, Plus, Shapes, Trash2, Triangle, Upload, Waves, X, Zap, type LucideIcon } from 'lucide-react'
+import { Component, lazy, Suspense, useEffect, useRef, useState, type CSSProperties,type ReactNode } from 'react'
+import { Activity, ArrowLeft, ArrowRight, ArrowUpRight, Atom, Check, CircleDot, Clock3, Copy, FolderOpen, HardDrive, Home as HomeIcon, LibraryBig, Menu, Orbit, Pencil, Plus, Shapes, Trash2, Upload, X, Zap, Search, Settings, Maximize2 } from 'lucide-react'
 import { emptyExperiment, type Experiment } from './model'
 import { instantiate, templates, type TemplateId } from './templates'
 import { deleteExperiment, duplicateExperiment, importExperiment, listExperiments, loadExperiment, renameExperiment, saveAstronomy, saveElectrostatic, saveExtended, storageFor } from './repository'
@@ -75,14 +75,32 @@ const sidebarTemplateGroups:readonly {domain:Domain;items:readonly {title:string
     ...extendedTemplates.filter(item=>item.domain==='astrophysics').map(item=>({title:item.title,url:extensionUrl(item.id)})),
   ]},
 ]
-function quickTemplateIcon(title:string):LucideIcon {
-  if(/弹簧|摆|振动/.test(title))return Waves
-  if(/电场|电荷|电势|电路|感应|粒子/.test(title))return Zap
-  if(/轨道|引力|逃逸|三体|弹弓/.test(title))return Orbit
-  if(/摩擦|曲线/.test(title))return Triangle
-  return CircleDot
-}
 function AppShell({page,entries,error,loading,children}:{page:Page;entries:SavedExperiment[];error:string;loading:boolean;children:ReactNode}) {
+  const [compact,setCompact]=useState(()=>matchMedia('(max-width: 1100px)').matches)
+  const [immersive,setImmersive]=useState(false)
+  const [immersiveTools,setImmersiveTools]=useState(false)
+  const [inspectorWidth,setInspectorWidth]=useState(320)
+  const [settings,setSettings]=useState(false)
+  const [quiet,setQuiet]=useState(()=>{try{return localStorage.getItem('physiclab:reduced-motion')==='true'}catch{return false}})
+  const [saveState,setSaveState]=useState('本地工作区')
+  useEffect(()=>{
+    const save=()=>setSaveState('已保存到浏览器')
+    const dirty=()=>setSaveState('本地工作区')
+    window.addEventListener('physiclab:saved',save)
+    document.addEventListener('input',dirty)
+    return ()=>{window.removeEventListener('physiclab:saved',save);document.removeEventListener('input',dirty)}
+  },[])
+  useEffect(()=>{
+    if(!immersive)return
+    const close=(event:KeyboardEvent)=>{if(event.key==='Escape')setImmersive(false)}
+    window.addEventListener('keydown',close)
+    return ()=>window.removeEventListener('keydown',close)
+  },[immersive])
+  useEffect(()=>{
+    document.documentElement.dataset.quiet=String(quiet)
+    try{localStorage.setItem('physiclab:reduced-motion',String(quiet))}catch{/* system preference still applies */}
+  },[quiet])
+  const moduleName=page==='geometry'?'几何工作室':page==='library'?'实验库':'实验台'
   const [open,setOpen]=useState(false)
   useEffect(()=>{
     setOpen(false)
@@ -100,7 +118,7 @@ function AppShell({page,entries,error,loading,children}:{page:Page;entries:Saved
       window.removeEventListener('keydown',closeOnEscape)
     }
   },[open])
-  return <>
+  return <div className="studio-shell" data-compact={compact} data-immersive={immersive} data-tools={immersiveTools} style={{'--studio-inspector':inspectorWidth+'px'} as CSSProperties}>
     <button className={'sidebar-scrim'+(open?' open':'')} aria-label="关闭侧边栏" tabIndex={open?0:-1} onClick={()=>setOpen(false)}/>
     <aside id="app-sidebar" className={'app-sidebar'+(open?' open':'')} aria-label="实验导航" onClick={event=>{if((event.target as Element).closest('a'))setOpen(false)}}>
       <div className="sidebar-brand-row">
@@ -126,29 +144,37 @@ function AppShell({page,entries,error,loading,children}:{page:Page;entries:Saved
             <ArrowUpRight size={13} aria-hidden="true"/>
           </a>)}</div>:<p className="sidebar-empty">保存实验后会出现在这里。</p>}
         </section>
-        <section className="sidebar-section sidebar-templates" aria-label="实验模板">
-          <div className="sidebar-section-title"><span>实验模板</span><span className="nav-count" aria-hidden="true">{sidebarTemplateGroups.reduce((sum,group)=>sum+group.items.length,0)}</span></div>
-          {sidebarTemplateGroups.map(group=><div className="sidebar-template-group" key={group.domain.id} data-domain={group.domain.id}>
-            <div className="sidebar-template-heading"><i aria-hidden="true"/><group.domain.icon size={13} aria-hidden="true"/>{group.domain.name}</div>
-            {group.items.map(item=>{const Icon=quickTemplateIcon(item.title);return <a key={group.domain.id+item.title} href={item.url} title={item.title}><Icon size={14} aria-hidden="true"/><span>{item.title}</span></a>})}
-          </div>)}
-        </section>
+        <a className="sidebar-browse button compact" href={newLab}>浏览实验模板</a>
       </div>
       <div className="sidebar-footer"><HardDrive size={14} aria-hidden="true"/><span>数据保存在当前浏览器</span></div>
     </aside>
-    <header className="mobile-topbar">
-      <button className="icon mobile-menu" aria-label="打开侧边栏" title="打开侧边栏" aria-controls="app-sidebar" aria-expanded={open} onClick={()=>setOpen(true)}><Menu size={21}/></button>
-      <a className="mobile-brand" href={appUrl('/')} aria-label="PhysicLab Studio 首页"><Atom size={20} strokeWidth={1.5} aria-hidden="true"/><span>PhysicLab</span></a>
-      <a className="icon" href={page==='library'?newLab:appUrl('/experiments')} aria-label={page==='library'?'新建实验':'打开实验库'} title={page==='library'?'新建实验':'打开实验库'}>{page==='library'?<Plus size={19}/>:<FolderOpen size={18}/>}</a>
+    <header className="mobile-topbar studio-topbar">
+      <button className="icon mobile-menu" aria-label="打开侧边栏" title="打开侧边栏" aria-controls="app-sidebar" aria-expanded={open} onClick={()=>setOpen(true)}><Menu size={20}/></button>
+      <button className="icon studio-collapse" aria-label={compact?'展开侧边栏':'收缩侧边栏'} title={compact?'展开侧边栏':'收缩侧边栏'} aria-controls="app-sidebar" aria-expanded={!compact} onClick={()=>setCompact(!compact)}><Menu size={18}/></button>
+      <a className="mobile-brand" href={appUrl('/')} aria-label="PhysicLab 首页"><Atom size={20} strokeWidth={1.5} aria-hidden="true"/><span>PhysicLab</span></a>
+      <span className="studio-path">{moduleName}</span>
+      <span className="studio-save" role="status">{saveState}</span>
+      <a className="icon" href={newLab+'#experiment-models-title'} aria-label="搜索实验模板" title="搜索实验模板"><Search size={18}/></a>
+      {immersive&&<button className="button compact" aria-pressed={immersiveTools} onClick={()=>setImmersiveTools(!immersiveTools)}>参数面板</button>}
+      {page!=='library'&&<button className="icon" aria-pressed={immersive} aria-label={immersive?'退出全局沉浸':'全局沉浸'} title={immersive?'退出全局沉浸':'全局沉浸'} onClick={()=>{setOpen(false);setSettings(false);setImmersiveTools(false);setImmersive(!immersive)}}><Maximize2 size={17}/></button>}
+      <button className="icon" aria-label="设置和本地账户" title="设置和本地账户" aria-expanded={settings} onClick={()=>setSettings(!settings)}><Settings size={18}/></button>
+      {settings&&<section className="studio-settings" aria-label="工作区设置"><h2>工作区设置</h2><label><input type="checkbox" checked={quiet} onChange={e=>setQuiet(e.target.checked)}/> 减少动态效果</label>
+        <label>桌面属性宽度 <output>{inspectorWidth} px</output><input type="range" min="280" max="380" step="10" value={inspectorWidth} onChange={e=>setInspectorWidth(+e.target.value)}/></label>
+        <p>实验保存在当前浏览器。</p><a href={appUrl('/experiments')}>管理本地实验</a></section>}
     </header>
-    <main className="app-content" id="app-content">{children}</main>
-  </>
+    <div className="app-content" id="app-content">{children}</div>
+  </div>
 }
 function Library({entries,unreadable,incomplete,error,setError,refresh,loading}:ReturnType<typeof useLibrary>) {
   const [editing,setEditing]=useState('')
   const [title,setTitle]=useState('')
   const [pending,setPending]=useState('')
   const [busy,setBusy]=useState(false)
+  const [query,setQuery]=useState('')
+  const [domainFilter,setDomainFilter]=useState('')
+  const [order,setOrder]=useState('updated')
+  const filtered=entries.filter(scene=>(!domainFilter||sceneDomain(scene)===domainFilter)&&scene.title.toLowerCase().includes(query.trim().toLowerCase()))
+  if(order==='name')filtered.sort((a,b)=>a.title.localeCompare(b.title,'zh'))
   async function action(fn:()=>Promise<unknown>) {
     setBusy(true)
     try {await fn();setEditing('');setPending('');await refresh()}
@@ -192,11 +218,16 @@ function Library({entries,unreadable,incomplete,error,setError,refresh,loading}:
         <a href={newLab} className="button primary"><Plus size={17}/> 创建实验</a>
       </div>
     </div>
+    <div className="studio-filters">
+      <label>搜索实验<input type="search" value={query} onChange={e=>setQuery(e.target.value)} placeholder="按名称查找"/></label>
+      <label>领域<select value={domainFilter} onChange={e=>setDomainFilter(e.target.value)}><option value="">全部领域</option>{domains.map(d=><option key={d.id} value={d.id}>{d.name}</option>)}</select></label>
+      <label>排序<select value={order} onChange={e=>setOrder(e.target.value)}><option value="updated">最近更新</option><option value="name">按名称</option></select></label>
+    </div>
     {error&&<div className="error-banner" role="alert">{error}</div>}
     {incomplete&&<p className="library-warning error-banner" role="status">部分实验存储暂时无法读取。可以继续使用已加载的实验。</p>}
     {unreadable.length>0&&<div className="library-warning error-banner" role="status"><span>{unreadable.length} 条记录无法打开，原始记录仍保留在此浏览器中。</span><button className="text-button" onClick={exportUnreadable}>导出原始记录</button></div>}
     {loading?<p className="muted">正在加载实验…</p>:entries.length===0?<div className="empty-library"><FolderOpen size={26}/><strong>暂无保存的实验</strong><p>在实验台保存后，实验会显示在这里。</p><a className="button" href={newLab}>打开实验台 <ArrowRight size={15}/></a></div>:
-      <ol className="ledger">{entries.map((scene,index)=>{
+      !filtered.length?<p role="status" className="muted">没有符合搜索条件的实验。</p>:<ol className="ledger">{filtered.map((scene,index)=>{
         const domain=sceneDomain(scene)
         const DomainIcon=domains.find(item=>item.id===domain)?.icon??CircleDot
         return <li key={scene.id}><article className="ledger-row" data-domain={domain}>
@@ -208,6 +239,8 @@ function Library({entries,unreadable,incomplete,error,setError,refresh,loading}:
         <div className="ledger-body">
           {editing===scene.id?<form className="rename-form" onSubmit={e=>{e.preventDefault();void action(()=>renameExperiment(scene.id,title,storageFor(scene)))}}><input autoFocus aria-label="实验名称" maxLength={100} value={title} onChange={e=>setTitle(e.target.value)}/><button className="icon" aria-label="确认重命名" disabled={busy}><Check size={16}/></button><button className="text-button" type="button" onClick={()=>setEditing('')}>取消</button></form>:<h2 className="ledger-title">{scene.title}</h2>}
           <p className="library-meta ledger-meta"><Clock3 size={12}/> 创建于 {dates.format(new Date(scene.createdAt))} <span>·</span> <b className="ledger-domain">{kindLabels[domain]}</b> <span>·</span> {'extension' in scene?extendedTemplates.find(item=>item.id===scene.extension)?.title:isElectrostatic(scene)?`${scene.charges.length} 个电荷`:`${scene.bodies.length} 个${'domain' in scene?'天体':'物体'}`}</p>
+          {'extension' in scene?<p className="studio-experiment-description">{extendedTemplates.find(item=>item.id===scene.extension)?.description}</p>:
+            'description' in scene&&scene.description&&<p className="studio-experiment-description">{scene.description}</p>}
           {pending===scene.id?<div className="ledger-actions"><span>删除此实验？</span><button className="text-button danger" disabled={busy} onClick={()=>void action(()=>deleteExperiment(scene.id,storageFor(scene)))}>删除</button><button className="text-button" onClick={()=>setPending('')}>取消</button></div>:
           <div className="ledger-actions"><a className="text-button" href={savedUrl(scene)}>打开</a>
             <button className="icon" aria-label={'重命名：'+scene.title} title="重命名" disabled={busy} onClick={()=>{setTitle(scene.title);setEditing(scene.id)}}><Pencil size={15}/></button>
@@ -310,6 +343,23 @@ class ErrorBoundary extends Component<{children:ReactNode},{error:string}> {
   static getDerivedStateFromError(e:unknown) {return {error:message(e)}}
   render() {return this.state.error?<main className="page-width library"><h1>无法打开 PhysicLab</h1><p role="alert">{this.state.error}</p><a className="button" href={appUrl('/')}>返回首页</a></main>:this.props.children}
 }
+function Home() {
+  const {entries,loading}=useLibrary()
+  const featured=[
+    {title:'三维自由接线',description:'摆放元件、连接端子，查看电压和电流。',href:extensionUrl('circuit-builder'),icon:Zap},
+    {title:'光路与双缝干涉',description:'调整透镜和缝距，观察成像和干涉条纹。',href:extensionUrl('optics-builder'),icon:Shapes},
+    {title:'三维太阳系',description:'旋转视角，观察行星轨道和引力相互作用。',href:appUrl('/lab?new=1&space=astronomy&spaceModel=solar'),icon:Orbit},
+  ]
+  return <SplashScreen ready><div className="studio-home-body">
+    <section className="studio-home-section"><div className="studio-home-heading"><h2>探索实验</h2><a href={newLab}>浏览全部模板 <ArrowRight size={16}/></a></div>
+      <div className="studio-home-domains">{domains.map(domain=><a key={domain.id} href={appUrl(domain.id==='electromagnetism'?'/lab?new=1&domain=electromagnetism&space=electric':domain.id==='astrophysics'?'/lab?new=1&space=astronomy':'/lab?new=1&domain=mechanics')}><domain.icon size={19}/>{domain.name}</a>)}<a href={appUrl('/geometry')}><Shapes size={19}/>几何工作室</a></div>
+      <div className="studio-home-featured">{featured.map(item=><a key={item.title} href={item.href}><item.icon size={22}/><strong>{item.title}</strong><span>{item.description}</span></a>)}</div>
+    </section>
+    <section className="studio-home-section"><div className="studio-home-heading"><h2>我的项目</h2><a href={appUrl('/experiments')}>打开实验库 <ArrowRight size={16}/></a></div>
+      {loading?<p>正在读取最近实验…</p>:entries.length?<ul className="studio-home-recent">{entries.slice(0,5).map(scene=><li key={scene.id}><a href={savedUrl(scene)}>{scene.title}<span>{dates.format(new Date(scene.updatedAt))}</span></a></li>)}</ul>:<p>在实验台保存项目后，可以在这里继续。</p>}
+    </section>
+  </div></SplashScreen>
+}
 function WorkspaceApp({page}:{page:Page}) {
   const library=useLibrary()
   return <AppShell page={page} entries={library.entries} error={library.error} loading={library.loading}>
@@ -320,5 +370,5 @@ function WorkspaceApp({page}:{page:Page}) {
 export function App() {
   const path=appPath(location.pathname)
   const page=path==='/lab'?'lab':path==='/experiments'?'library':path==='/geometry'?'geometry':undefined
-  return <ErrorBoundary>{page?<WorkspaceApp page={page}/>:<SplashScreen ready/>}</ErrorBoundary>
+  return <ErrorBoundary>{page?<WorkspaceApp page={page}/>:<Home/>}</ErrorBoundary>
 }

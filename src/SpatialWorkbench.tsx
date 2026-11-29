@@ -21,6 +21,7 @@ import { changeSpatialView,defaultSpatialCamera,moveFirstPerson,SpatialCanvas,zo
 import { meshRadius,spatialGeometrySchema,spatialMesh,spatialRibbon,type SpatialGeometry } from './spatialGeometry'
 import { SpatialModelingPanel } from './SpatialModelingPanel'
 import { ExperimentData,type Variable } from './ExperimentData'
+import { DataDock } from './DataDock'
 import { equipotentialSurface,spaceFieldLines } from './spatialFields'
 import type { SpatialWorkerReply,SpatialWorkerRequest } from './spatialWorker'
 import { workspaceSchema,type DataView,type PlanarBranch,type SpatialWorkspace } from './spatialWorkspace'
@@ -141,7 +142,9 @@ export default function SpatialWorkbench({source,physics,active,astronomy=false,
   const [vectors,setVectors]=useState(restoredView?.vectors??true)
   const [vectorView,setVectorView]=useState<VectorView>(restoredView?.vectorView??defaultVectorView)
   const [analysisView,setAnalysisView]=useState<DataView|undefined>(restoredView?.analysis)
-  const [panel,setPanel]=useState<'body'|'settings'|'model'|'data'|'none'>(()=>engine.scene.dc?'settings':'none')
+  const [panel,setPanel]=useState<'body'|'settings'|'model'|'none'>(()=>engine.scene.dc?'settings':'none')
+  const [dataOpen,setDataOpen]=useState(false)
+  const [focusedSample,focusSample]=useState<{time:number}>()
   const [conversion,setConversion]=useState(false)
   const [plane,setPlane]=useState<ProjectionPlane>('xy')
   const [section,setSection]=useState('')
@@ -283,6 +286,7 @@ export default function SpatialWorkbench({source,physics,active,astronomy=false,
   },[active,engine,fields,paused,camera,reference,predictionRevision,compute])
 
   function show(replacement:SpatialPhysics) {
+    focusSample(undefined)
     setPaused(true);setEngine(replacement);setError('');setMessage('')
     if(!replacement.bodies.some(b=>b.id===selected))select(replacement.bodies[0]?.id??'')
   }
@@ -385,6 +389,7 @@ export default function SpatialWorkbench({source,physics,active,astronomy=false,
       address.searchParams.set('spatial',storageId)
       window.history.replaceState(window.history.state,'',address)
       setMessage('已保存三维场景、模拟时间和轨迹。')
+      window.dispatchEvent(new Event('physiclab:saved'))
     } catch {setError('浏览器无法保存，可导出三维场景 JSON。')}
   }
   function captureWorkspace() {
@@ -450,14 +455,14 @@ export default function SpatialWorkbench({source,physics,active,astronomy=false,
       <button type="button" className="button compact" aria-expanded={panel==='settings'} onClick={()=>setPanel(panel==='settings'?'none':'settings')}>{dc?'电路设置':'环境'}</button>
       {!dc&&<>
         <button type="button" className="button compact" onClick={()=>setPanel(panel==='body'?'none':'body')}>属性</button>
-        <button type="button" className="button compact" onClick={()=>setPanel(panel==='data'?'none':'data')}>分析</button>
+        <button type="button" className="button compact" aria-expanded={dataOpen} onClick={()=>setDataOpen(!dataOpen)}>分析</button>
       </>}
     </header>
     {error&&<p className="error-banner spatial-message" role="alert">{error}</p>}
     {message&&<p className="spatial-message" role="status">{message}</p>}
     {lifted.unsupported.length>0&&engine.bodies.length===0&&<p className="spatial-message">二维场景已保留。以下对象需要其他三维模型，当前空间从空白开始：{lifted.unsupported.join('、')}</p>}
     {engine.scene.source&&<p className="spatial-message">从二维 {engine.scene.source.time.toFixed(3)} s 的状态创建空间分支，各自计时。</p>}
-    <div className="spatial-view stage-bezel" data-circuit-settings={dc&&panel==='settings'?'open':undefined}>
+    <div className="spatial-view stage-bezel" data-properties={panel!=='none'&&!conversion} data-circuit-settings={dc&&panel==='settings'?'open':undefined}>
       <SpatialCanvas {...{engine,select,forecast,comparison,vectors,revision,trailWindow,trailCount,fieldLines,potentialFaces,gizmo,vectorView}}
         selected={body?.id??selected}
         displayPositions={displayPositions}
@@ -509,7 +514,7 @@ export default function SpatialWorkbench({source,physics,active,astronomy=false,
             <button className="button compact" key={key} aria-label={label} title={label} onClick={()=>setCamera(moveFirstPerson(camera,key))}>{icon}</button>)}
         </div>}
       </div>
-      {panel!=='none'&&<aside className="spatial-properties" aria-label={panel==='settings'?(dc?'电路设置':'三维环境'):panel==='model'?'空间自由建模':panel==='data'?'三维分析':'三维属性'}>
+      {panel!=='none'&&<aside className="spatial-properties" aria-label={panel==='settings'?(dc?'电路设置':'三维环境'):panel==='model'?'空间自由建模':'三维属性'}>
         {panel==='settings'?<>
           {dc&&<fieldset className="spatial-intervention">
             <legend>直流电路</legend>
@@ -597,7 +602,7 @@ export default function SpatialWorkbench({source,physics,active,astronomy=false,
         {drawing&&<small>在画布上按住拖动。请让工作平面朝向相机。</small>}
         <SpatialModelingPanel report={setError} create={(name,geometry,fixed)=>appendObject({
           ...spatialObject(name),geometry,fixed,radius:meshRadius(geometry),position:fixed?[0,0,0]:[0,3,0],
-        })}/></>:panel==='data'?<>{engine.scene.celestial&&!special&&<><CelestialDiagnostics engine={engine} body={body}/><CelestialPhenomena key={body?.id} engine={engine} body={body}/></>}<SpatialData engine={engine} settings={analysisView} onSettings={setAnalysisView}/></>:<>
+        })}/></>:<>
           <select aria-label="三维对象" value={body?.id??selected} onChange={e=>select(e.target.value)}><option value="">选择物体</option>{visibleBodies.map(item=><option value={item.id} key={item.id}>{item.name}</option>)}</select>
           {body&&special&&<p>{body.name} · {replay?'视界面积等效半径 '+(body.visualRadius??body.radius).toExponential(4)+' m':'质量 '+body.mass.toExponential(4)+' kg · 当前半径 '+body.radius.toExponential(4)+' m'}。此预设使用专用模型和限定的初始条件。</p>}
           {body&&!special&&<>
@@ -750,15 +755,15 @@ export default function SpatialWorkbench({source,physics,active,astronomy=false,
         R₂ {circuit.currents[1].toPrecision(3)} A / {circuit.voltages[1].toPrecision(3)} V</output>
     </div>}
     {engine.scene.electricGap!==undefined&&<div className="spatial-status"><span>加速区 0 ≤ X &lt; {engine.scene.electricGap} m</span><small>示例采用教学尺度的荷质比。</small></div>}
-    {latest&&<details className="celestial-contacts">
-      <summary>碰撞记录 · {engine.contactEvents.length} 次 · 最近 {latest.time.toPrecision(4)} s</summary>
+    {latest&&<DataDock title={'碰撞记录 · '+engine.contactEvents.length+' 次 · 最近 '+latest.time.toPrecision(4)+' s'} preferenceKey="contacts">
       {[...engine.contactEvents.slice(-20)].reverse().map((event,i)=><p key={engine.contactEvents.length-i}>
         {event.time.toPrecision(5)} s · {event.names.join(' / ')} · {({bounce:'碰撞',merge:'合并',fragment:'破碎'})[event.kind]} · 总质量 {event.mass.toPrecision(5)} kg · 平动动能损失 {event.kineticLoss.toPrecision(5)} J
         <br/>碰撞前速度 {event.before.map(v=>'('+v.map(n=>n.toPrecision(3)).join(', ')+')').join(' / ')} m/s
         <br/>碰撞后速度 {event.after.map(v=>'('+v.map(n=>n.toPrecision(3)).join(', ')+')').join(' / ')} m/s
         {event.disruptionThreshold!==undefined&&<><br/>碰撞比能 {event.impactSpecificEnergy?.toPrecision(4)} J/kg · 破碎阈值 {event.disruptionThreshold.toPrecision(4)} J/kg</>}
+        <br/><button type="button" className="button compact" onClick={()=>{focusSample({time:event.time});setDataOpen(true)}}>查看此碰撞的样本</button>
       </p>)}
-    </details>}
+    </DataDock>}
     <footer className="spatial-controls">
       {electromagnetism&&<a className="button compact" href={extensionUrl('circuit-builder')}>自由接线</a>}
       {astronomy?<select aria-label="添加天体模型" disabled={Boolean(special)} value="" onChange={e=>{if(e.target.value)addCelestial(e.target.value)}}>
@@ -833,6 +838,10 @@ export default function SpatialWorkbench({source,physics,active,astronomy=false,
         catch {setError('请选择有效的三维场景 JSON。')}
       }}/>
     </footer>
+    {!dc&&<DataDock title="三维实验数据" preferenceKey="spatial" open={dataOpen} onToggle={setDataOpen} unmountOnClose>
+      {engine.scene.celestial&&!special&&<><CelestialDiagnostics engine={engine} body={body}/><CelestialPhenomena key={body?.id} engine={engine} body={body}/></>}
+      <SpatialData engine={engine} settings={analysisView} onSettings={setAnalysisView} focusSample={focusedSample}/>
+    </DataDock>}
   </section>
 }
 
@@ -888,7 +897,7 @@ function BinaryWave({engine,frequency}:{engine:SpatialPhysics;frequency:number})
   </figure>
 }
 
-function SpatialData({engine,settings,onSettings}:{engine:SpatialPhysics;settings?:DataView;onSettings:(settings:DataView)=>void}) {
+function SpatialData({engine,settings,onSettings,focusSample}:{engine:SpatialPhysics;settings?:DataView;onSettings:(settings:DataView)=>void;focusSample?:{time:number}}) {
   const variables:Variable[]=[
     ['time','模拟时间','s'],['y','Y 坐标','m'],['x','X 坐标','m'],['z','Z 坐标','m'],
     ['vx','X 速度','m/s'],['vy','Y 速度','m/s'],['vz','Z 速度','m/s'],['speed','速率','m/s','派生'],
@@ -904,7 +913,7 @@ function SpatialData({engine,settings,onSettings}:{engine:SpatialPhysics;setting
   if(gravity)variables.push(['distancePrimary','到首个天体的距离','m','派生'],['speedPrimary','首天体系速率','m/s','派生'],
     ['speedSecondary','第二天体系速率','m/s','派生'])
   return <ExperimentData title={engine.scene.title} variables={variables}
-    settings={settings} onSettings={onSettings}
+    settings={settings} onSettings={onSettings} focusSample={focusSample}
     markers={engine.interventions.map(event=>event.tick*engine.stepSeconds)}
     mode={engine.interventions.some(event=>event.control.kind==='velocity')?'含人工速度覆盖':'严格物理'}
     subjects={engine.bodies.map(item=>({id:item.id,name:item.name,

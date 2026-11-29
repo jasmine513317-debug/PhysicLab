@@ -3,8 +3,11 @@ import { expect, test } from '@playwright/test'
 
 test('measures an orbit, compares Kepler periods, and exports samples',async({page})=>{
   await page.goto('/experiments')
-  await page.getByRole('region',{name:'实验模板'}).getByRole('link',{name:'开普勒定律',exact:true}).click()
+  await page.getByRole('link',{name:'搜索实验模板'}).click()
+  await page.getByRole('searchbox',{name:'查找模型'}).fill('开普勒定律')
+  await page.locator('#app-content').getByRole('link',{name:'开普勒定律',exact:true}).click()
   await expect(page.getByLabel('轨道画布')).toBeVisible()
+  await page.getByRole('button',{name:'轨道数据',exact:true}).click()
   await page.getByText('开普勒定律与轨道数据',{exact:true}).click()
   const law=page.getByRole('region',{name:'开普勒第三定律'})
   await law.getByRole('button',{name:'验证开普勒第三定律'}).click()
@@ -70,6 +73,7 @@ test('adds multiple real bodies in a blank experiment and retains them after rel
   await expect(page.getByRole('spinbutton',{name:'质量 太阳质量 M☉'})).toHaveValue('1')
   await page.getByRole('button',{name:'添加行星',exact:true}).click()
   await page.getByRole('button',{name:'添加行星',exact:true}).click()
+  await page.getByRole('button',{name:'轨道数据',exact:true}).click()
   await expect(page.getByRole('region',{name:'多体系统'})).toBeVisible()
   await expect(coordinates).not.toBeVisible()
   await page.getByText('精确位置与速度',{exact:true}).click()
@@ -81,6 +85,7 @@ test('adds multiple real bodies in a blank experiment and retains them after rel
   await expect(page.getByRole('button',{name:'已保存',exact:true})).toBeVisible()
   await page.reload()
   await expect(page.getByRole('combobox',{name:'选择天体'}).locator('option')).toHaveCount(4)
+  await page.getByRole('button',{name:'轨道数据',exact:true}).click()
   await expect(page.getByRole('region',{name:'多体系统'})).toBeVisible()
   await page.setViewportSize({width:390,height:844})
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(390)

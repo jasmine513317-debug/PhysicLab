@@ -73,7 +73,7 @@ export function Startup() {
   },[home,seen])
 
   if(error)return <main className="launch-error" role="alert">无法载入 PhysicLab。请刷新页面重试。</main>
-  if(home)return <SplashScreen completed={completed} ready={Boolean(application)} storageUnavailable={storageUnavailable}/>
+  if(home){const Home=application;return Home?<Home/>:<SplashScreen completed={completed} storageUnavailable={storageUnavailable}/>}
   if(visible)return <SplashScreen completed={completed} leaving={leaving} storageUnavailable={storageUnavailable}/>
   return application?<Application component={application} animate={!seen&&leaving}/>:<div className="launch-transition" aria-label="正在启动 PhysicLab"/>
 }

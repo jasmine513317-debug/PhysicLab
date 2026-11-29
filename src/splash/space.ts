@@ -129,6 +129,7 @@ function orbitSystem(ctx:CanvasRenderingContext2D,w:number,h:number,t:number,por
 export function animateSpace(canvas: HTMLCanvasElement, atmosphere: HTMLDivElement) {
   const ctx=canvas.getContext('2d')
   const reduced=matchMedia('(prefers-reduced-motion: reduce)')
+  const quiet=()=>reduced.matches||document.documentElement.dataset.quiet==='true'
   const stars=starField(115)
   let frame=0, previous=0, elapsed=0, width=0, height=0, lastPaint=-1
   let small=false,interval=0
@@ -143,7 +144,7 @@ export function animateSpace(canvas: HTMLCanvasElement, atmosphere: HTMLDivEleme
     paint()
   }
   function paint() {
-    const w=width,h=height,t=reduced.matches?0:elapsed
+    const w=width,h=height,t=quiet()?0:elapsed
     if(!w||!h)return
     atmosphere.style.setProperty('--wisp-x',(.8*Math.sin(t*tau/28))+'%')
     atmosphere.style.setProperty('--wisp-y',(1.1*Math.sin(t*tau/24))+'%')
@@ -175,16 +176,18 @@ export function animateSpace(canvas: HTMLCanvasElement, atmosphere: HTMLDivEleme
   }
   function sync() {
     cancelAnimationFrame(frame);previous=0;lastPaint=-1
-    if(!document.hidden&&!reduced.matches)frame=requestAnimationFrame(tick)
+    if(!document.hidden&&!quiet())frame=requestAnimationFrame(tick)
     else paint()
   }
   const observer=new ResizeObserver(resize)
   observer.observe(canvas)
+  const motionSetting=new MutationObserver(sync)
+  motionSetting.observe(document.documentElement,{attributes:true,attributeFilter:['data-quiet']})
   document.addEventListener('visibilitychange',sync)
   reduced.addEventListener('change',sync)
   resize();sync()
   return ()=>{
-    cancelAnimationFrame(frame);observer.disconnect()
+    cancelAnimationFrame(frame);observer.disconnect();motionSetting.disconnect()
     document.removeEventListener('visibilitychange',sync)
     reduced.removeEventListener('change',sync)
   }

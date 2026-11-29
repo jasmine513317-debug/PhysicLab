@@ -106,6 +106,8 @@ test('observes an actual fragmenting impact and reloads the resulting bodies and
   await page.getByRole('button',{name:'暂停',exact:true}).click()
   await events.click()
   await expect(page.getByText(/破碎 · 总质量/).first()).toBeVisible()
+  await page.getByRole('button',{name:'查看此碰撞的样本'}).first().click()
+  await expect(page.getByRole('region',{name:'统一变量分析'}).getByText(/事件时间/)).toBeVisible()
   await page.getByRole('button',{name:'保存三维实验'}).click()
   const saved=await time.innerText()
   await page.reload()

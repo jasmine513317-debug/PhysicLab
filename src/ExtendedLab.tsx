@@ -7,6 +7,7 @@ import { createExtendedExperiment, extendedSchema, extendedTemplates, extensionU
 import { BuilderLab } from './BuilderLab'
 import { ExtendedSimulation, extendedCsv, pendulumPeriods } from './extended-physics'
 import { ExtendedCanvas } from './ExtendedCanvas'
+import { DataDock } from './DataDock'
 import { ApparatusViewport } from './ApparatusViewport'
 import { extendedApparatus } from './extendedApparatus'
 import { loadExtended, saveExtended } from './repository'
@@ -154,7 +155,7 @@ const charts:Record<Exclude<StandardExtension,'thin-lens'>,{title:string;series:
   'gravity-assist':{title:'航天器相对速度',series:[['starSpeed','恒星系（km/s）'],['planetSpeed','行星系（km/s）']]},
 }
 
-function SampleChart({engine}:{engine:ExtendedSimulation}) {
+function SampleChart({engine,focusSample}:{engine:ExtendedSimulation;focusSample?:{time:number;unit:string}}) {
   const [variables,setVariables]=useState(false)
   if(engine.scene.extension==='thin-lens')return null
   const chart=charts[engine.scene.extension],unit=engine.gravity?' 年':' s'
@@ -175,7 +176,7 @@ function SampleChart({engine}:{engine:ExtendedSimulation}) {
   return <section className="astronomy-analysis" aria-label="扩展实验图表">
     <h2>{chart.title}</h2>
     <button className="button compact" onClick={()=>setVariables(!variables)} aria-expanded={variables}>变量分析</button>
-    {variables&&<ExperimentData title={engine.scene.title} variables={[[ 'time','模拟时间',unit.trim()],...descriptors,
+    {(variables||focusSample)&&<ExperimentData title={engine.scene.title} focusSample={focusSample} variables={[[ 'time','模拟时间',unit.trim()],...descriptors,
       ...(engine.scene.extension==='particle'?[['x','X 坐标','m'],['y','Y 坐标','m'],['energy','动能','J']] as Variable[]:[])]}
       subjects={[{id:engine.scene.id,name:engine.scene.title,rows:normalized}]}/>}
     <div className="extended-chart"><ResponsiveContainer width="100%" height="100%"><LineChart data={data} margin={{top:6,right:4,bottom:1,left:6}}>
@@ -191,7 +192,7 @@ function SampleChart({engine}:{engine:ExtendedSimulation}) {
   </section>
 }
 
-function FlybyTable({engine}:{engine:ExtendedSimulation}) {
+function FlybyTable({engine,onFocus}:{engine:ExtendedSimulation;onFocus:(time:number)=>void}) {
   const {incoming,outgoing}=engine.gravity!
   const rows=[
     ['恒星系速度（km/s）',incoming?.starSpeed,outgoing?.starSpeed],
@@ -202,6 +203,8 @@ function FlybyTable({engine}:{engine:ExtendedSimulation}) {
   return <section className="astronomy-analysis" aria-label="飞掠测量">
     <h2>飞掠前后对比</h2>
     <p className="muted">{outgoing?'已记录进入和离开测量半径的读数。':incoming?'已记录入站，等待航天器离开测量半径。':'等航天器从测量半径外进入，再比较出站读数。'}</p>
+    {incoming&&<button type="button" className="button compact" onClick={()=>onFocus(incoming.time)}>查看入站样本</button>}
+    {outgoing&&<button type="button" className="button compact" onClick={()=>onFocus(outgoing.time)}>查看出站样本</button>}
     <div className="astronomy-table-wrap"><table>
       <thead><tr><th scope="col">观测量</th><th scope="col">入站</th><th scope="col">出站</th><th scope="col">变化</th></tr></thead>
       <tbody>{rows.map(([label,before,after])=><tr key={label}><th scope="row">{label}</th><td>{number(before)}</td><td>{number(after)}</td>
@@ -240,9 +243,11 @@ function Editor({initial,initiallySaved,active,updateSavedAddress}:{initial:Stan
   const [generation,reset]=useState(0)
   const [revision,redraw]=useState(0)
   const [planetFrame,setPlanetFrame]=useState(true)
+  const [focusedSample,focusSample]=useState<{time:number;unit:string}>()
   const [spatialView,setSpatialView]=useState(false)
   const [spatialTrails,setSpatialTrails]=useState(true)
   const engine=useMemo(()=>new ExtendedSimulation(scene),[scene.settings,scene.extension,generation])
+  useEffect(()=>focusSample(undefined),[engine])
   const currentSettings=scene.settings as unknown as Record<string,number>
   const template=extendedTemplates.find(candidate=>candidate.id===scene.extension)!
 
@@ -337,8 +342,6 @@ function Editor({initial,initiallySaved,active,updateSavedAddress}:{initial:Stan
           {!staticLens&&<div className="astronomy-status"><span>模拟时间 <output aria-label="扩展实验时间">{number(engine.current.time,6)}{timeUnit}</output></span><span>{engine.gravity?'基准步长':'积分步长'} {number(engine.dt,6)}{timeUnit}</span></div>}
           {engine.stopped&&<p role="status" className="astronomy-stop">{engine.stopped}</p>}
         </section>
-        {scene.extension==='gravity-assist'&&<FlybyTable engine={engine}/>}
-        <SampleChart engine={engine}/>
       </div>
       <aside className="astronomy-sidebar" aria-label="扩展实验参数">
         <section><h2>初始参数</h2>
@@ -368,5 +371,9 @@ function Editor({initial,initiallySaved,active,updateSavedAddress}:{initial:Stan
         <section aria-label="测量读数"><h2>测量读数</h2><dl className="astronomy-invariants">{readings(engine).map(([label,value])=><div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl></section>
       </aside>
     </div>
+    {!staticLens&&<DataDock title="实验数据" preferenceKey="extended">
+      {scene.extension==='gravity-assist'&&<FlybyTable engine={engine} onFocus={time=>focusSample({time,unit:'年'})}/>}
+      <SampleChart engine={engine} focusSample={focusedSample}/>
+    </DataDock>}
   </main>
 }

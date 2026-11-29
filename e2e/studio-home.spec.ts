@@ -68,14 +68,15 @@ for (const viewport of [
 
     const dimensions = await page.evaluate(() => ({
       width: document.documentElement.scrollWidth,
-      height: document.documentElement.scrollHeight,
+      height: document.querySelector('.launch')?.getBoundingClientRect().height,
       viewportWidth: window.innerWidth,
       viewportHeight: window.innerHeight,
       contentWidth: document.querySelector('main')?.getBoundingClientRect().width,
     }))
     expect(dimensions.width).toBeLessThanOrEqual(dimensions.viewportWidth)
     expect(dimensions.contentWidth).toBe(dimensions.viewportWidth)
-    expect(dimensions.height).toBeLessThanOrEqual(dimensions.viewportHeight + 1)
+    expect(dimensions.height).toBeCloseTo(dimensions.viewportHeight,0)
+    await expect(page.getByRole('heading',{name:'我的项目'})).toBeVisible()
     await expect(page.getByRole('link', { name: '创建实验', exact: true })).toBeInViewport()
     await expect(page.locator('.launch-brand')).toBeVisible()
   })
