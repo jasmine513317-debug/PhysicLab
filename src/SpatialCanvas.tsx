@@ -80,10 +80,11 @@ function projectOnPlane(camera:SpatialCamera,{width,height}:{width:number;height
 type Props={engine:SpatialPhysics;camera:SpatialCamera;setCamera:(camera:SpatialCamera,pan?:boolean)=>void;cameraDrag:SpatialCameraDrag;selected:string;select:(id:string)=>void;
   forecast?:ReadonlyMap<string,SpatialSample[]>;comparison?:ReadonlyMap<string,SpatialSample[]>;displayPositions?:ReadonlyMap<string,Vec3>;history:boolean;vectors:boolean;revision:number;trailWindow:number;
   fieldLines?:Vec3[][];potentialFaces?:Vec3[][];showMagnetic?:boolean;trailColor?:string;
+  bodyMagnification?:Readonly<Record<string,number>>;
   trailAlpha?:number;timeMarkers?:boolean;gizmo?:SpatialGizmo;drawing?:Drawing;vectorView?:VectorView;trailCount:number;
   axisOrigin:Vec3;moveAxis?:(origin:Vec3)=>void;showGrid?:boolean;showAxes?:boolean;gridOpacity?:number;celestial?:boolean;lensRays?:boolean;focusBody?:(id:string)=>void}
 export function SpatialCanvas({engine,camera,setCamera,cameraDrag,selected,select,forecast,comparison,displayPositions,history,vectors,revision,trailWindow,
-  fieldLines,potentialFaces,showMagnetic,trailColor,trailAlpha,timeMarkers,gizmo,drawing,vectorView,trailCount,axisOrigin,moveAxis,
+  fieldLines,potentialFaces,showMagnetic,trailColor,trailAlpha,timeMarkers,gizmo,drawing,vectorView,trailCount,axisOrigin,moveAxis,bodyMagnification,
   showGrid=true,showAxes=true,gridOpacity=1,celestial,lensRays,focusBody}:Props) {
   const canvas=useRef<HTMLCanvasElement>(null)
   const gesture=useRef<{x:number;y:number;pointer:number;camera:SpatialCamera;pan:boolean;moved:boolean}|undefined>(undefined)
@@ -266,12 +267,14 @@ export function SpatialCanvas({engine,camera,setCamera,cameraDrag,selected,selec
     for(const {body,p,position} of ordered) {
       if(history) {
         ctx.globalAlpha=trailAlpha??1
-        trajectory(engine.history.get(body.id)?.slice(-trailCount).filter(sample=>sample.time>=engine.time-trailWindow),trailColor??(body.id===selected?'#9ab8db':'#5e6b7c'),[],timeMarkers&&body.id===selected)
+        const samples=engine.history.get(body.id)?.slice(-trailCount).filter(sample=>sample.time>=engine.time-trailWindow)
+        if(samples?.length&&samples.at(-1)!.time<engine.time)samples.push({time:engine.time,position,velocity:body.velocity})
+        trajectory(samples,trailColor??(body.id===selected?'#9ab8db':'#5e6b7c'),[],timeMarkers&&body.id===selected)
         ctx.globalAlpha=1
       }
       trajectory(forecast?.get(body.id),'#d3bf91',[5,4])
       trajectory(comparison?.get(body.id),'#9eaafc',[2,6])
-      const radius=Math.max(3,Math.min(2*Math.max(width,height),p.scale*(body.geometry?meshRadius(body.geometry):body.visualRadius??body.radius)))
+      const radius=Math.max(3,Math.min(2*Math.max(width,height),p.scale*(body.geometry?meshRadius(body.geometry):(body.visualRadius??body.radius)*(bodyMagnification?.[body.id]??1))))
       if(body.geometry) {
         let mesh=meshes.get(body.geometry)
         if(!mesh){mesh=spatialMesh(body.geometry);meshes.set(body.geometry,mesh)}
@@ -379,7 +382,7 @@ export function SpatialCanvas({engine,camera,setCamera,cameraDrag,selected,selec
         ctx.fillText(gizmo.target==='position'?gizmo.axis.toUpperCase():(preview??editValue).map(value=>value.toPrecision(3)).join(', ')+(gizmo.target==='force'?' N':' m/s'),p.x+11,p.y+17)
       }
     }
-  },[camera,engine,forecast,comparison,displayPositions,history,revision,selected,size,vectors,trailWindow,fieldLines,potentialFaces,showMagnetic,trailColor,trailAlpha,timeMarkers,gizmo,preview,target,draft,vectorView,trailCount,axisOrigin,moveAxis,showGrid,showAxes,gridOpacity,celestial,lensRays,editValue,editScale])
+  },[camera,engine,forecast,comparison,displayPositions,history,revision,selected,size,vectors,trailWindow,fieldLines,potentialFaces,showMagnetic,trailColor,trailAlpha,timeMarkers,gizmo,preview,target,draft,vectorView,trailCount,axisOrigin,moveAxis,showGrid,showAxes,gridOpacity,celestial,lensRays,editValue,editScale,bodyMagnification])
 
   function drag(event:PointerEvent<HTMLCanvasElement>) {
     if(fingers.current.has(event.pointerId)) {
@@ -509,7 +512,7 @@ export function SpatialCanvas({engine,camera,setCamera,cameraDrag,selected,selec
       const hit=engine.bodies.flatMap(body=>{
         if(!engine.visibleBody(body.id))return []
         const p=project(displayPositions?.get(body.id)??body.position)
-        return p&&Math.hypot(p.x-x,p.y-y)<=Math.max(10,p.scale*(body.geometry?meshRadius(body.geometry):body.visualRadius??body.radius))?([{id:body.id,depth:p.depth}]):[]
+        return p&&Math.hypot(p.x-x,p.y-y)<=Math.max(10,p.scale*(body.geometry?meshRadius(body.geometry):(body.visualRadius??body.radius)*(bodyMagnification?.[body.id]??1)))?([{id:body.id,depth:p.depth}]):[]
       }).sort((a,b)=>a.depth-b.depth)[0]
       select(hit?.id??'')
     }} onKeyDown={event=>{

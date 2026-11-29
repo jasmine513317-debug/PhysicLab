@@ -172,8 +172,9 @@ export function drawScene(ctx:CanvasRenderingContext2D, view:View, camera:Camera
     for(const [id,samples] of tracks) {
       const end=replay?replay.index+1:samples.length
       const trail=samples.slice(Math.max(0,end-450),end).filter(s=>replay||s.time>=(options.trailSince??0))
+      const live=physics?.bodies.get(id)?.getPosition()
       ctx.lineWidth=2
-      path(ctx,trail.map(p),id===selected?'#a6bfff':'#a6bfff96')
+      path(ctx,(live&&trail.length?[...trail,live]:trail).map(p),id===selected?'#a6bfff':'#a6bfff96')
     }
   }
   const configs=new Map(scene.bodies.map(b=>[b.id,b]))

@@ -35,6 +35,7 @@ export const spatialViewSchema=z.object({
     focus:point,mode:z.enum(['orbit','first','xy'])}),
   trail:z.enum(['off','history','prediction','both']),trailWindow:z.number().positive().max(31557600),vectors:z.boolean(),
   trailCount:z.number().int().min(10).max(1800).optional(),
+  bodyMagnification:z.record(z.string(),z.number().min(.5).max(16)).optional(),
   color:z.string().regex(/^#[a-f0-9]{6}$/i),alpha:z.number().min(.15).max(1),markers:z.boolean(),
   analysis:dataViewSchema.optional(),
   vectorView:z.object({kinds:z.array(z.enum(vectorKinds)).max(vectorKinds.length),

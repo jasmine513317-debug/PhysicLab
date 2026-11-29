@@ -3,7 +3,7 @@ import { runFixedSolver } from './simulation'
 import { ExperimentData,type Variable } from './ExperimentData'
 import { Download, Pause, Play, RotateCcw, Save, StepForward } from 'lucide-react'
 import { CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
-import { createExtendedExperiment, extendedSchema, extendedTemplates, extensionUrl, type ExtendedExperiment, type Extension, type GravityBody } from './extended-experiments'
+import { createExtendedExperiment, extendedSchema, extendedTemplates, extensionUrl, particleTemplates,particleTemplateUrl,type ExtendedExperiment, type Extension, type GravityBody } from './extended-experiments'
 import { ExtendedSimulation, extendedCsv, pendulumPeriods } from './extended-physics'
 import { ExtendedCanvas } from './ExtendedCanvas'
 import { loadExtended, saveExtended } from './repository'
@@ -16,7 +16,9 @@ import './extended.css'
 type Field=readonly [key:string,label:string,unit:string,min:number,max:number]
 const fields:Record<Extension,readonly Field[]>={
   pendulum:[['length','摆长','m',.05,30],['mass','摆球质量','kg',.001,1000],['gravity','重力加速度','m/s²',0,100],['angle','初始角度','°',-179,179],['angularSpeed','初始角速度','rad/s',-30,30]],
-  particle:[['mass','粒子质量','kg',1e-32,100],['charge','电荷量','C',-10,10],['ex','电场 X','V/m',-100,100],['ey','电场 Y','V/m',-100,100],['bz','磁场 Z','T',-10,10],['vx','初速度 X','m/s',-1e7,1e7],['vy','初速度 Y','m/s',-1e7,1e7]],
+  particle:[['mass','粒子质量','kg',1e-32,100],['charge','电荷量','C',-10,10],['ex','电场 X','V/m',-100,100],['ey','电场 Y','V/m',-100,100],['bz','磁场 Z','T',-10,10],['vx','初速度 X','m/s',-1e7,1e7],['vy','初速度 Y','m/s',-1e7,1e7],
+    ['gap','轴向加速区长度','m',0,100],['gravity','向下重力加速度','m/s²',0,100]],
+  hall:[['current','纵向电流','A',-5,5],['field','垂直磁场','T',-10,10],['density','载流子浓度','m⁻³',1e19,1e30],['thickness','元件厚度','m',.000001,.05]],
   rc:[['voltage','电源电压','V',-100,100],['resistance','电阻','Ω',10,100000],['capacitance','电容','µF',1,10000],['initialVoltage','电容初始电压','V',-100,100]],
   'double-pendulum':[['length1','第一摆长','m',.1,10],['length2','第二摆长','m',.1,10],['mass1','第一摆球质量','kg',.05,50],['mass2','第二摆球质量','kg',.05,50],
     ['gravity','重力加速度','m/s²',0,30],['angle1','第一摆初始角度','°',-180,180],['angle2','第二摆初始角度','°',-180,180],
@@ -32,7 +34,8 @@ const bodyFields=[
 ] as const satisfies readonly (Field & readonly [keyof GravityBody,string,string,number,number])[]
 const descriptions:Record<Extension,string>={
   pendulum:'理想点质量摆。周期测量取同方向经过最低点的时间间隔。',
-  particle:'二维非相对论运动。电场在画布平面内，磁场垂直于画布。示例采用便于观察的质量和电荷量。',
+  particle:'二维非相对论模型，叠加洛伦兹力与重力。设定加速区长度后，轴向电场仅在该区间作用。长度为零表示均匀轴向电场。',
+  hall:'单一载流子、均匀磁场的稳态霍尔模型。切换电子与空穴可比较横向电压的极性。',
   rc:'理想直流电源、单电阻和电容。运行时开关在恒定电压源与放电回路之间切换。',
   'double-pendulum':'两个理想点质量由轻杆连接。四阶积分以半步长结果检查数值误差。两条轨迹的差距接近步长误差时，当前结果不足以判断初值敏感性。',
   induction:'固定单匝回路。均匀磁场在 10 秒内线性变化。忽略自感和磁场反馈，断开回路时仍有感应电动势。',
@@ -74,6 +77,7 @@ function readings(engine:ExtendedSimulation):[string,string][] {
       return [['速率',number(Math.hypot(current.vx,current.vy))+' m/s'],['动能',number(current.energy)+' J'],
         ['回旋半径（纯磁场）',number(radius)+' m'],['回旋频率',number(frequency/(2*Math.PI))+' Hz']]
     }
+    case 'hall':return [['霍尔电压',number(current.voltage)+' V'],['纵向电流',number(scene.settings.current)+' A'],['载流子',scene.settings.carrier==='electron'?'电子':'空穴']]
     case 'rc': {
       const ideal=current.sourceVoltage+(engine.rcStartVoltage-current.sourceVoltage)/Math.E
       return [['电容电压',number(current.voltage)+' V'],['电流',number(current.current*1000)+' mA'],['时间常数 RC',number(engine.timeConstant())+' s'],
@@ -110,6 +114,7 @@ type Series=readonly [dataKey:string,name:string,axis?:'right']
 const charts:Record<Extension,{title:string;series:readonly Series[]}>={
   pendulum:{title:'摆角随时间变化',series:[['angleDeg','摆角（°）']]},
   particle:{title:'速度分量随时间变化',series:[['vx','X 速度（m/s）'],['vy','Y 速度（m/s）']]},
+  hall:{title:'霍尔电压',series:[['voltage','横向电压（V）']]},
   rc:{title:'电压与电流',series:[['voltage','电容电压（V）'],['currentMa','电流（mA）','right']]},
   'double-pendulum':{title:'初值敏感性与步长误差',series:[['divergence','对照组分离距离（m）'],['resolutionError','半步长轨迹差（m）']]},
   induction:{title:'磁通量与感应电动势',series:[['flux','磁通量（Wb）'],['emf','感应电动势（V）','right']]},
@@ -174,6 +179,7 @@ function FlybyTable({engine}:{engine:ExtendedSimulation}) {
 
 export function ExtendedLab({search,extension,active,updateSavedAddress}:{search:string;extension:Extension;active:boolean;updateSavedAddress:(id:string)=>void}) {
   const id=new URLSearchParams(search).get('id')
+  const variant=new URLSearchParams(search).get('model')
   const [scene,setScene]=useState<ExtendedExperiment>()
   const [error,setError]=useState('')
   useEffect(()=>{
@@ -182,9 +188,9 @@ export function ExtendedLab({search,extension,active,updateSavedAddress}:{search
       if(record.extension!==extension)throw new Error('实验链接与保存的类型不符。')
       if(mounted)setScene(record)
     }).catch(reason=>{if(mounted)setError(reason instanceof Error?reason.message:'无法读取实验。')})
-    else setScene(createExtendedExperiment(extension))
+    else setScene(createExtendedExperiment(extension,variant))
     return ()=>{mounted=false}
-  },[extension,id])
+  },[extension,id,variant])
   if(!scene)return <main className="page-width library">{error?<p role="alert" className="error-banner">{error}</p>:<p className="muted">正在打开实验…</p>}</main>
   return <Editor initial={scene} initiallySaved={Boolean(id)} active={active} updateSavedAddress={updateSavedAddress}/>
 }
@@ -240,7 +246,7 @@ function Editor({initial,initiallySaved,active,updateSavedAddress}:{initial:Exte
     <header className="page-mast">
       <div>
         <p className="page-kicker"><span>PhysicLab</span><i aria-hidden="true"/><span>{domainLabel}</span></p>
-        <h1>{template.title}</h1>
+        <h1>{scene.title}</h1>
         <p className="page-deck">{descriptions[scene.extension]}</p>
         <label className="astronomy-name">实验名称
           <input aria-label="扩展实验名称" key={scene.title} defaultValue={scene.title} maxLength={100}
@@ -260,6 +266,8 @@ function Editor({initial,initiallySaved,active,updateSavedAddress}:{initial:Exte
         <span className="rail-label" aria-hidden="true">同领域</span>
         <a className="button compact" href={appUrl(domainHome[0])}>{domainHome[1]}</a>
         {extendedTemplates.filter(item=>item.domain===scene.domain&&item.id!==scene.extension).map(item=><a key={item.id} className="button compact" href={extensionUrl(item.id)}>{item.title}</a>)}
+        {scene.domain==='electromagnetism'&&particleTemplates.map(([id,label])=><a key={id} className="button compact" href={particleTemplateUrl(id)}>{label}</a>)}
+        {scene.domain==='electromagnetism'&&<a className="button compact" href={appUrl('/lab?template=charged-spring')}>带电弹簧振子</a>}
       </nav>
       <div className="astronomy-actions">
         <button className="button compact" onClick={()=>downloadText(scene.title,'json','application/json',JSON.stringify(scene,null,2))}><Download size={15}/> 导出场景 JSON</button>
@@ -289,7 +297,10 @@ function Editor({initial,initiallySaved,active,updateSavedAddress}:{initial:Exte
       </div>
       <aside className="astronomy-sidebar" aria-label="扩展实验参数">
         <section><h2>初始参数</h2>
-          {fields[scene.extension].map(field=><FieldInput key={field[0]} field={field} value={currentSettings[field[0]]} change={value=>updateSetting(field[0],value)}/>)}
+          {fields[scene.extension].map(field=><FieldInput key={field[0]} field={field} value={currentSettings[field[0]]??0} change={value=>updateSetting(field[0],value)}/>)}
+          {scene.extension==='hall'&&<label className="astronomy-field">载流子<select aria-label="载流子" value={scene.settings.carrier} onChange={e=>updateSetting('carrier',e.target.value)}>
+            <option value="electron">电子</option><option value="hole">空穴</option>
+          </select></label>}
           {scene.extension==='rc'&&<label className="astronomy-field">初始开关状态<select value={scene.settings.mode} onChange={event=>updateSetting('mode',event.target.value)}>
             <option value="charge">充电</option><option value="discharge">放电</option>
           </select></label>}

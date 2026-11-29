@@ -6,7 +6,7 @@ import { deleteExperiment, duplicateExperiment, importExperiment, listExperiment
 import { decodeLibraryImport } from './backup'
 import { electrostaticTemplates, isElectrostatic } from './electrostatics'
 import { astronomyTemplates, type SavedExperiment } from './astronomy'
-import { extendedTemplates, extensionUrl, isExtension, type Extension } from './extended-experiments'
+import { extendedTemplates, extensionUrl, isExtension, particleTemplateUrl,particleTemplates,type Extension } from './extended-experiments'
 import { downloadText } from './download'
 import { SceneDiagram } from './Viewport'
 import { appPath, appUrl } from './routes'
@@ -65,6 +65,7 @@ const sidebarTemplateGroups:readonly {domain:Domain;items:readonly {title:string
   {domain:domains[1],items:[
     ...electrostaticTemplates.map(item=>({title:item.title,url:appUrl('/lab?domain=electromagnetism&preset='+item.id)})),
     ...extendedTemplates.filter(item=>item.domain==='electromagnetism').map(item=>({title:item.title,url:extensionUrl(item.id)})),
+    ...particleTemplates.map(([id,title])=>({title,url:particleTemplateUrl(id)})),
   ]},
   {domain:domains[2],items:[
     ...astronomyTemplates.map(item=>({title:item.title,url:appUrl('/lab?domain=astrophysics&preset='+item.id)})),

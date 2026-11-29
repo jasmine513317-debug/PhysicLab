@@ -1,19 +1,31 @@
 import { expect,it } from 'vitest'
-import { drawnBody,drawnShapes } from '../src/drawnShapes'
+import { drawnBody,drawnShapes,trackNeighbors } from '../src/drawnShapes'
 import { rotate } from '../src/coordinates'
 import { body,decodeExperiment,emptyExperiment } from '../src/model'
 import { Physics } from '../src/physics'
 import { connectionAssembly,makeConnection } from '../src/springs'
 import { resizeBody,resizeHandles } from '../src/resizeBody'
 
-it('creates six valid shapes and places a sloped collision edge exactly between the drag endpoints',()=>{
+it('creates valid shapes and places a sloped collision edge exactly between the drag endpoints',()=>{
   const a={x:-2,y:1},b={x:2,y:2}
   const bodies=drawnShapes.map(([kind])=>drawnBody(kind,a,b,'mint',kind)!)
-  expect(decodeExperiment({...emptyExperiment(),version:3,bodies}).bodies).toHaveLength(6)
+  expect(decodeExperiment({...emptyExperiment(),version:3,bodies}).bodies).toHaveLength(8)
   const segment=bodies[3],offset=rotate({x:-Math.hypot(4,1)/2,y:.01},segment.angle)
   expect(segment.position.x+offset.x).toBeCloseTo(a.x,12)
   expect(segment.position.y+offset.y).toBeCloseTo(a.y,12)
   expect(segment.surfaceLine).toBe(true)
+})
+
+it('creates quarter-circle geometry and recognizes a tangent line at its endpoint',()=>{
+  const start={x:0,y:0},end={x:4,y:0}
+  const arc=drawnBody('quarter-arc',start,end,'mint','arc')!
+  const path=arc.geometry
+  if(path.kind!=='track')throw new Error('Wrong geometry')
+  expect(path.vertices[Math.floor(path.vertices.length/2)].y).toBeCloseTo(-2*Math.tan(Math.PI/8),12)
+  const line=drawnBody('segment',end,{x:6,y:2},'mint','line')!
+  expect(trackNeighbors(arc,[line])[1]?.x).toBeCloseTo(4,12)
+  expect(trackNeighbors(arc,[line])[1]?.y).toBeCloseTo(2,12)
+  expect(trackNeighbors(arc,[drawnBody('segment',end,{x:6,y:0},'mint','corner')!])[1]).toBeUndefined()
 })
 
 it.each(['rope','rod'] as const)('solves the distinct %s constraint from a slack initial configuration',kind=>{

@@ -7,15 +7,26 @@ export const templates = [
   {id:'friction', title:'斜面摩擦', topic:'动力学', description:'改变摩擦系数，观察滑块在斜面上的运动。', tint:'blue'},
   {id:'fall', title:'自由落体', topic:'重力', description:'测量恒定重力下位移和速度的变化。', tint:'mint'},
   {id:'track', title:'曲线轨道', topic:'接触运动', description:'让小球滚过曲线，观察接触与速度变化。', tint:'slate'},
+  {id:'charged-spring',title:'带电弹簧振子',topic:'力学 × 电磁学',description:'在同一场景比较弹力、重力与库仑力。',tint:'blue'},
 ] as const
 export type TemplateId = typeof templates[number]['id']
 
 export function instantiate(id: TemplateId, {lineSurfaces=false}:{lineSurfaces?:boolean}={}): Experiment {
   const info = templates.find(t => t.id === id)!
-  const scene:Experiment = {...emptyExperiment(), kind:id==='track'?'custom':id, title:info.title, description:info.description}
+  const scene:Experiment = {...emptyExperiment(), kind:id==='track'||id==='charged-spring'?'custom':id, title:info.title, description:info.description}
   const surfaceOptions=lineSurfaces?{surfaceLine:true as const}:{}
   const floor = body('地面', {kind:'surface',width:22,height:0.32}, 0, -0.16, {restitution:0,...surfaceOptions})
   switch (id) {
+    case 'charged-spring': {
+      scene.version=3
+      scene.camera={x:0,y:2.5,scale:125}
+      const support=body('悬挂点',{kind:'circle',radius:.06},0,3.7,{type:'static',color:'slate'})
+      const mass=body('带电小球',{kind:'circle',radius:.14},.1,2.5,{mass:.05,charge:1000})
+      const source=body('同号场源',{kind:'circle',radius:.12},0,2.08,{type:'static',role:'field',charge:1000,color:'amber'})
+      scene.bodies=[support,mass,source]
+      scene.joints=[{id:crypto.randomUUID(),a:support.id,b:mass.id,anchorA:{x:0,y:0},anchorB:{x:0,y:0},stiffness:6,damping:.03,restLength:1.1,role:'constraint'}]
+      break
+    }
     case 'projectile':
       if(lineSurfaces)scene.version=3
       scene.camera = {...scene.camera,x:1.35}

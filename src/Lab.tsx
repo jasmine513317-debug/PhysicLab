@@ -12,7 +12,7 @@ import { loadReplay, saveExperiment, saveReplay } from './repository'
 import { ReplayControls } from './ReplayControls'
 import type { Replay } from './replay'
 import { templates } from './templates'
-import { extensionUrl } from './extended-experiments'
+import { extensionUrl,particleTemplateUrl } from './extended-experiments'
 import { downloadText } from './download'
 import { encodeBackup } from './backup'
 import { appUrl } from './routes'
@@ -400,6 +400,7 @@ export function Lab({initial,initiallySaved,active,spaceAstronomy=false,updateSa
           <div>实验模板</div>{templates.map(t=><a key={t.id} href={appUrl('/lab?template='+t.id)}>{t.title}</a>)}
           <a href={extensionUrl('pendulum')}>单摆</a>
           <a href={extensionUrl('double-pendulum')}>双摆与混沌</a>
+          <a href={particleTemplateUrl('electric-balance')}>带电粒子重力平衡</a>
         </div>}
       </div>
       <div className="run-buttons">

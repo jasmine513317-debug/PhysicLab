@@ -1,9 +1,9 @@
-import { body, type BodyColor, type Point } from './model'
+import { body, type BodyColor, type BodyConfig, type Point } from './model'
 import { TRACK_MIN_EDGE,trackError } from './track'
 
 export const drawnShapes = [
   ['circle','圆形'],['rectangle','矩形'],['square','正方形'],
-  ['segment','线段'],['curve','光滑曲线'],['arc','圆弧轨道'],
+  ['segment','线段'],['curve','光滑曲线'],['arc','圆弧轨道'],['quarter-arc','四分之一圆弧'],['semicircle','半圆弧'],
 ] as const
 export type DrawnShape = typeof drawnShapes[number][0]
 
@@ -43,7 +43,53 @@ export function drawnBody(kind:DrawnShape,start:Point,end:Point,color:BodyColor,
   }
   const angle=Math.atan2(dy,dx)
   if(kind==='segment')return make({kind:'surface',width:Math.min(1000,span),height:.02},angle,.01)
-  const vertices=trackProfile(kind,span,-span*(kind==='arc'?.5:.3))
+  const profile=kind==='curve'?'curve':'arc'
+  const vertices=trackProfile(profile,span,-span*(kind==='quarter-arc'?Math.tan(Math.PI/8)/2:profile==='arc'?.5:.3))
   if(trackError(vertices,false))return
-  return make({kind:'track',vertices,closed:false,profile:kind},angle)
+  return make({kind:'track',vertices,closed:false,profile},angle)
+}
+
+export function openTrack(body:BodyConfig):Point[]|undefined {
+  const g=body.geometry
+  if(g.kind==='track'&&!g.closed)return g.vertices
+  if(g.kind==='surface'&&body.surfaceLine)return [{x:-g.width/2,y:g.height/2},{x:g.width/2,y:g.height/2}]
+}
+
+export function trackNeighbors(body:BodyConfig,bodies:BodyConfig[]) {
+  const path=openTrack(body)
+  if(!path||body.type!=='static')return []
+  const turn=(point:Point,angle:number)=>({x:point.x*Math.cos(angle)-point.y*Math.sin(angle),y:point.x*Math.sin(angle)+point.y*Math.cos(angle)})
+  const world=(b:BodyConfig,point:Point)=>{const p=turn(point,b.angle);return {x:b.position.x+p.x,y:b.position.y+p.y}}
+  return [0,path.length-1].map((index,side)=>{
+    const end=world(body,path[index]),inside=world(body,path[index+(side?-1:1)])
+    const tangent=Math.atan2(end.y-inside.y,end.x-inside.x)
+    for(const other of bodies) {
+      const neighbor=openTrack(other)
+      if(!neighbor||other.id===body.id||other.type!=='static'||other.role==='marker'||other.role==='field'||other.contactSide!==body.contactSide)continue
+      for(const j of [0,neighbor.length-1]) {
+        const vertex=world(other,neighbor[j]),next=world(other,neighbor[j===0?1:j-1])
+        if(Math.hypot(vertex.x-end.x,vertex.y-end.y)>1e-5)continue
+        if(Math.cos(Math.atan2(next.y-vertex.y,next.x-vertex.x)-tangent)<Math.cos(Math.PI/12))continue
+        return turn({x:next.x-body.position.x,y:next.y-body.position.y},-body.angle)
+      }
+    }
+  })
+}
+
+export function snapTrackEnds(start:Point,end:Point,bodies:BodyConfig[],distance:number) {
+  const points=[start,end].map(point=>{
+    let best=point,limit=distance
+    for(const body of bodies) {
+      const vertices=openTrack(body)
+      if(!vertices||body.role==='marker'||body.role==='field')continue
+      for(const local of [vertices[0],vertices.at(-1)!]) {
+        const c=Math.cos(body.angle),s=Math.sin(body.angle)
+        const at={x:body.position.x+c*local.x-s*local.y,y:body.position.y+s*local.x+c*local.y}
+        const gap=Math.hypot(point.x-at.x,point.y-at.y)
+        if(gap<=limit){best=at;limit=gap}
+      }
+    }
+    return best
+  })
+  return [points[0],points[1]] as const
 }

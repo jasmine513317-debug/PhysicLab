@@ -1,4 +1,4 @@
-import type { ExtendedExperiment, ParticleSettings, PendulumSettings, RcSettings } from './extended-experiments'
+import type { ExtendedExperiment, HallSettings, ParticleSettings, PendulumSettings, RcSettings } from './extended-experiments'
 import { DoublePendulum, inductionState, ThreeBody } from './advanced-physics'
 
 export function pendulumPeriods(settings:PendulumSettings) {
@@ -36,6 +36,10 @@ export interface ExtendedSample {
 type State=Omit<ExtendedSample,'time'>
 const initialState:State={x:0,y:0,vx:0,vy:0,angle:0,angularSpeed:0,voltage:0,current:0,energy:0,sourceVoltage:0}
 const NONRELATIVISTIC_SPEED_LIMIT=29_979_245.8
+export function hallVoltage(settings:HallSettings) {
+  const charge=(settings.carrier==='electron'?-1:1)*1.602176634e-19
+  return settings.current*settings.field/(settings.density*charge*settings.thickness)
+}
 
 export class ExtendedSimulation {
   readonly scene:ExtendedExperiment
@@ -69,14 +73,15 @@ export class ExtendedSimulation {
         break
       }
       case 'particle': {
-        const {mass,charge,bz,vx,vy,ex,ey}=scene.settings
+        const {mass,charge,bz,vx,vy,ex,ey,gap=0}=scene.settings
         const frequency=Math.abs(charge*bz/mass)
         const electricRate=Math.abs(charge/mass)*Math.hypot(ex,ey)/Math.max(1,Math.hypot(vx,vy))
-        this.dt=Math.min(1/240,.035/Math.max(frequency,electricRate,1))
+        this.dt=Math.min(1/240,.035/Math.max(frequency,electricRate,1),gap>0?.02*gap/Math.max(1,Math.abs(vx),Math.sqrt(2*Math.abs(charge*ex/mass)*gap)):Infinity)
         this.rate=Math.min(1,this.dt*3600)
         state={...state,vx,vy,energy:mass*(vx*vx+vy*vy)/2}
         break
       }
+      case 'hall':this.dt=1/120;this.rate=1;state.voltage=hallVoltage(scene.settings);break
       case 'rc': {
         const {initialVoltage,mode}=scene.settings
         this.dt=this.timeConstant()/150
@@ -169,12 +174,15 @@ export class ExtendedSimulation {
         break
       }
       case 'particle': {
-        const {mass,charge,ex,ey,bz}=this.scene.settings
+        const {mass,charge,ex,ey,bz,gravity=0,gap=0}=this.scene.settings
         const kick=charge/mass*dt/2
-        const x=previous.vx+ex*kick,y=previous.vy+ey*kick
+        const midpoint=previous.x+previous.vx*dt/2
+        const appliedX=!gap||midpoint>=0&&midpoint<=gap?ex:0
+        const kickY=ey*kick-gravity*dt/2
+        const x=previous.vx+appliedX*kick,y=previous.vy+kickY
         const turn=bz*kick, rotation=2*turn/(1+turn*turn)
-        const vx=x+(y-x*turn)*rotation+ex*kick
-        const vy=y-(x+y*turn)*rotation+ey*kick
+        const vx=x+(y-x*turn)*rotation+appliedX*kick
+        const vy=y-(x+y*turn)*rotation+kickY
         if(Math.hypot(vx,vy)>=NONRELATIVISTIC_SPEED_LIMIT) {
           this.stopped='粒子速度达到 0.1c，已暂停非相对论模拟。'
           return previous
@@ -183,6 +191,7 @@ export class ExtendedSimulation {
           energy:mass*(vx*vx+vy*vy)/2}
         break
       }
+      case 'hall':state={...initialState,voltage:hallVoltage(this.scene.settings)};break
       case 'rc': {
         const tau=this.timeConstant(),target=previous.sourceVoltage
         const voltage=previous.voltage+(target-previous.voltage)*(-Math.expm1(-dt/tau))
@@ -227,6 +236,7 @@ export class ExtendedSimulation {
 export function extendedCsv(simulation:ExtendedSimulation) {
   const samples=simulation.history.at(-1)===simulation.current?simulation.history:[...simulation.history,simulation.current]
   switch(simulation.scene.extension) {
+    case 'hall':return csv(['time_s','hall_voltage_V'],samples.map(sample=>[sample.time,sample.voltage]))
     case 'induction':return csv(['time_s','field_T','flux_Wb','emf_V','current_A'],samples.map(sample=>{
       const {field,flux,emf,current}=sample.induction!
       return [sample.time,field,flux,emf,current]

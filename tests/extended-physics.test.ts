@@ -1,10 +1,36 @@
 import { expect, it } from 'vitest'
 import { createExtendedExperiment, extendedSchema } from '../src/extended-experiments'
-import { ExtendedSimulation, extendedCsv, pendulumPeriods } from '../src/extended-physics'
+import { ExtendedSimulation, extendedCsv, hallVoltage, pendulumPeriods } from '../src/extended-physics'
 import { createAstronomyExperiment } from '../src/astronomy'
 import { escapeThreshold, TwoBodyOrbit, withEscapeSpeed } from '../src/orbital-physics'
 import { instantiate } from '../src/templates'
 import { springPeriodReference } from '../src/analysis'
+
+it('adds electric work only inside the accelerator gap',()=>{
+  const scene=createExtendedExperiment('particle','accelerator')
+  if(scene.extension!=='particle')throw new Error('Wrong template')
+  const simulation=new ExtendedSimulation(scene),before=simulation.current.energy
+  for(let i=0;i<10000&&simulation.current.x<1;i++)simulation.step()
+  expect(simulation.current.x).toBeGreaterThanOrEqual(1)
+  const work=scene.settings.charge*scene.settings.ex*scene.settings.gap!
+  expect(Math.abs((simulation.current.energy-before)/work-1)).toBeLessThan(.025)
+  const after=simulation.current.energy
+  simulation.step()
+  expect(simulation.current.energy).toBe(after)
+})
+
+it('reverses Hall polarity with carrier type and preserves crossed-field and gravity equilibria',()=>{
+  const hall=createExtendedExperiment('hall')
+  if(hall.extension!=='hall')throw new Error('Wrong template')
+  expect(hallVoltage(hall.settings)).toBeLessThan(0)
+  expect(hallVoltage({...hall.settings,carrier:'hole'})).toBe(-hallVoltage(hall.settings))
+  for(const variant of ['selector','electric-balance']) {
+    const simulation=new ExtendedSimulation(createExtendedExperiment('particle',variant))
+    for(let i=0;i<300;i++)simulation.step()
+    expect(simulation.current.vy).toBeCloseTo(0,10)
+    expect(simulation.current.vx).toBeCloseTo(3,10)
+  }
+})
 
 it('measures the finite-amplitude pendulum period and conserves mechanical energy',()=>{
   const scene=extendedSchema.parse(createExtendedExperiment('pendulum'))

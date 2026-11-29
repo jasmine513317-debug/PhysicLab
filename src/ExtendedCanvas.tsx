@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, useState } from 'react'
 import type { ExtendedSimulation } from './extended-physics'
 import type { Point } from './model'
 
-function render(ctx:CanvasRenderingContext2D,width:number,height:number,engine:ExtendedSimulation,planetFrame:boolean,axisMode:string,offset:Point,bodyIndex:number,view:Point) {
+function render(ctx:CanvasRenderingContext2D,width:number,height:number,engine:ExtendedSimulation,planetFrame:boolean,axisMode:string,offset:Point,bodyIndex:number,view:Point,trails:boolean) {
   const {scene,current}=engine
   const accent='#a6bfff',white='#f5f5f2',grid='#303037'
   ctx.fillStyle='#101012';ctx.fillRect(0,0,width,height)
@@ -35,7 +35,7 @@ function render(ctx:CanvasRenderingContext2D,width:number,height:number,engine:E
     const runs=[['base',accent],['comparison','#f2c38b']] as const
     for(const [run,color] of runs) {
       if(run==='comparison')ctx.setLineDash([4,4])
-      line(history.map(sample=>screen(sample.doublePendulum![run].second)),color+'60')
+      if(trails)for(const bob of ['first','second'] as const)line(history.map(sample=>screen(sample.doublePendulum![run][bob])),color+'60')
       line([pivot,screen(samples[run].first),screen(samples[run].second)],color,2)
       ctx.setLineDash([])
       dot(...screen(samples[run].first),5,color)
@@ -72,12 +72,12 @@ function render(ctx:CanvasRenderingContext2D,width:number,height:number,engine:E
     }
     if(current.gravity.comparison) {
       ctx.setLineDash([4,4])
-      line(samples.map(sample=>screen(point(sample.gravity!,2,true))),white)
+      if(trails)line(samples.map(sample=>screen(point(sample.gravity!,2,true))),white)
       ctx.setLineDash([])
       dot(...screen(point(current.gravity,2,true)),4,white)
     }
     for(const index of visible) {
-      line(samples.map(sample=>screen(point(sample.gravity!,index))),colors[index],1.5)
+      if(trails)line(samples.map(sample=>screen(point(sample.gravity!,index))),colors[index],1.5)
       const [x,y]=screen(point(current.gravity,index))
       dot(x,y,index===0?7:5,colors[index])
       label(x+9,y-11,names[index],colors[index])
@@ -115,6 +115,7 @@ function render(ctx:CanvasRenderingContext2D,width:number,height:number,engine:E
     const pivotX=width/2+view.x,pivotY=height*.38+view.y,pixels=height*.29/scene.settings.length
     const x=pivotX+current.x*pixels,y=pivotY-current.y*pixels
     axes([pivotX,pivotY],[x,y])
+    if(trails)line(engine.history.slice(-480).concat(current).map(sample=>[pivotX+sample.x*pixels,pivotY-sample.y*pixels]),accent+'80')
     ctx.setLineDash([4,6]);line([[pivotX,pivotY],[pivotX,pivotY+height*.36]],grid);ctx.setLineDash([])
     line([[pivotX-45,pivotY],[pivotX+45,pivotY]],'#8b8b93',2)
     for(let i=-4;i<=4;i++)line([[pivotX+i*9,pivotY],[pivotX+i*9+5,pivotY-5]],grid)
@@ -144,17 +145,38 @@ function render(ctx:CanvasRenderingContext2D,width:number,height:number,engine:E
     label(13,height-16,engine.rcMode==='charge'?'充电回路':'放电回路')
     return
   }
+  if(scene.extension==='hall') {
+    const x=width/2+view.x,y=height/2+view.y,w=width*.28,h=Math.min(54,height*.17)
+    const {current:amps,field}=scene.settings
+    ctx.fillStyle='#233452';ctx.fillRect(x-w,y-h,w*2,h*2)
+    ctx.strokeStyle='#7f99be';ctx.strokeRect(x-w,y-h,w*2,h*2)
+    const dir=Math.sign(amps)
+    if(dir)line([[x-dir*w*.7,y],[x+dir*w*.65,y],[x+dir*w*.42,y-7]],accent,2)
+    for(const side of [-1,1]) {
+      const edge=y+side*h
+      line([[x,edge],[x,edge+side*13]],white)
+      dot(x,edge,4,Math.sign(current.voltage)===-side?'#f2c38b':accent)
+      label(x+9,edge+side*15,current.voltage===0?'0':Math.sign(current.voltage)===-side?'+':'−')
+    }
+    label(13,height-16,'Bz = '+field+' T  ·  横向电压 '+current.voltage.toExponential(3)+' V')
+    return
+  }
   if(scene.extension!=='particle')return
   const samples=engine.history.slice(-650).concat(current)
-  const {mass,charge,bz,ex,ey,vx,vy}=scene.settings
+  const {mass,charge,bz,ex,ey,vx,vy,gap=0,gravity=0}=scene.settings
   const initialSpeed=Math.hypot(vx,vy), frequency=Math.abs(charge*bz/mass), acceleration=Math.abs(charge/mass)*Math.hypot(ex,ey)
-  const expected=frequency&&acceleration===0?2*initialSpeed/frequency:initialSpeed*engine.rate+.5*acceleration*engine.rate**2
+  const expected=gap?gap*1.2:frequency&&acceleration===0&&gravity===0?2*initialSpeed/frequency:initialSpeed*engine.rate+.5*(acceleration+gravity)*engine.rate**2
   const extent=Math.max(expected||1,1e-20,...samples.map(sample=>Math.max(Math.abs(sample.x),Math.abs(sample.y))))
   const scale=Math.min(width,height)*.40/extent
   const screen=(x:number,y:number):[number,number]=>[width/2+view.x+x*scale,height/2+view.y-y*scale]
   const spacing=10**Math.round(Math.log10(55/scale))*scale
+  if(gap>0) {
+    const [start]=screen(0,0),[end]=screen(gap,0)
+    ctx.fillStyle='#30466'+'f60';ctx.fillRect(start,0,end-start,height)
+    label(start+5,28,'加速区')
+  }
   axes(screen(0,0),screen(current.x,current.y),spacing)
-  line(samples.map(sample=>screen(sample.x,sample.y)),accent,2)
+  if(trails)line(samples.map(sample=>screen(sample.x,sample.y)),accent,2)
   const [px,py]=screen(current.x,current.y)
   dot(px,py,6,scene.settings.charge<0?'#d5b8f5':'#f2c38b')
   const speed=Math.hypot(current.vx,current.vy)
@@ -165,10 +187,11 @@ function render(ctx:CanvasRenderingContext2D,width:number,height:number,engine:E
 export function ExtendedCanvas({engine,revision,planetFrame}:{engine:ExtendedSimulation;revision:number;planetFrame:boolean}) {
   const [axisMode,setAxisMode]=useState('world'),[offset,setOffset]=useState<Point>({x:0,y:0})
   const [pan,setPan]=useState<Point>({x:0,y:0})
+  const [trails,setTrails]=useState(true)
   const multi=engine.scene.extension==='double-pendulum'||Boolean(engine.gravity)
   const [bodyIndex,setBodyIndex]=useState(0)
   const drag=useRef<{pointer:number;x:number;y:number;offset:Point;origin:boolean}>(undefined)
-  const element=useRef<HTMLCanvasElement>(null),latest=useRef({engine,planetFrame,axisMode,offset,bodyIndex,pan})
+  const element=useRef<HTMLCanvasElement>(null),latest=useRef({engine,planetFrame,axisMode,offset,bodyIndex,pan,trails})
   function draw() {
     const canvas=element.current,ctx=canvas?.getContext('2d')
     if(!canvas||!ctx||!canvas.clientWidth||!canvas.clientHeight)return
@@ -177,14 +200,14 @@ export function ExtendedCanvas({engine,revision,planetFrame}:{engine:ExtendedSim
     if(canvas.height!==Math.round(height*pixels))canvas.height=Math.round(height*pixels)
     ctx.setTransform(pixels,0,0,pixels,0,0)
     const view=latest.current
-    render(ctx,width,height,view.engine,view.planetFrame,view.axisMode,view.offset,view.bodyIndex,view.pan)
+    render(ctx,width,height,view.engine,view.planetFrame,view.axisMode,view.offset,view.bodyIndex,view.pan,view.trails)
   }
-  useLayoutEffect(()=>{latest.current={engine,planetFrame,axisMode,offset,bodyIndex,pan};draw()},[engine,revision,planetFrame,axisMode,offset,bodyIndex,pan])
+  useLayoutEffect(()=>{latest.current={engine,planetFrame,axisMode,offset,bodyIndex,pan,trails};draw()},[engine,revision,planetFrame,axisMode,offset,bodyIndex,pan,trails])
   useLayoutEffect(()=>{
     const observer=new ResizeObserver(draw);observer.observe(element.current!)
     return ()=>observer.disconnect()
   },[])
-  const schematic=engine.scene.extension==='rc'||engine.scene.extension==='induction'
+  const schematic=['rc','induction','hall'].includes(engine.scene.extension)
   return <>
     <div className="orbit-axis-control observation-controls">
       {!schematic&&<select aria-label="扩展实验坐标参考" value={axisMode} onChange={event=>setAxisMode(event.target.value)}>
@@ -196,6 +219,7 @@ export function ExtendedCanvas({engine,revision,planetFrame}:{engine:ExtendedSim
         {engine.gravity&&<option value={2}>天体 3</option>}
       </select>}
       <button type="button" className="button compact" onClick={()=>setPan({x:0,y:0})}>重置画布位置</button>
+      {!schematic&&<button type="button" className="button compact" aria-pressed={trails} onClick={()=>setTrails(value=>!value)}>运动轨迹</button>}
     </div>
     <canvas ref={element} className="astronomy-canvas" aria-label="扩展实验画布" onPointerDown={event=>{
       if(drag.current||event.button!==0&&event.button!==1)return

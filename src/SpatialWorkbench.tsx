@@ -121,6 +121,7 @@ export default function SpatialWorkbench({source,physics,active,astronomy=false,
   const [chosenModel,setChosenModel]=useState('')
   const [camera,setCamera]=useState<SpatialCamera>(()=>restoredView?.camera??(astronomy?sceneCamera(engine.scene):defaultSpatialCamera))
   const [cameraDrag,setCameraDrag]=useState<SpatialCameraDrag>('pan')
+  const [bodyMagnification,setBodyMagnification]=useState<Record<string,number>>(restoredView?.bodyMagnification??{})
   const [paused,setPaused]=useState(true)
   const [revision,redraw]=useState(0)
   const previousPositions=useRef<Map<string,Vec3>>(undefined)
@@ -382,7 +383,7 @@ export default function SpatialWorkbench({source,physics,active,astronomy=false,
   }
   function captureWorkspace() {
     return workspaceSchema.parse({kind:'physiclab-unified-workspace',version:1,planar:snapshotPlanar(),
-      spatial:engine.capture(),view:{camera,trail,trailWindow,trailCount,vectors,...trace,analysis:analysisView,vectorView,
+      spatial:engine.capture(),view:{camera,trail,trailWindow,trailCount,vectors,...trace,analysis:analysisView,vectorView,bodyMagnification,
         observation:{selected,reference,originMode,origin:axisOrigin,gridOpacity,showGrid:gridChoice,showAxes:axesChoice,lensRays,compare}},
       numerics:{fixedStepSeconds:SPATIAL_DT,rigidSubsteps:4,randomSeed:null}})
   }
@@ -395,6 +396,7 @@ export default function SpatialWorkbench({source,physics,active,astronomy=false,
     setTrailCount(view.trailCount??1800);setVectorView(view.vectorView??defaultVectorView)
     setTrace({color:view.color,alpha:view.alpha,markers:view.markers})
     setAnalysisView(view.analysis)
+    setBodyMagnification(view.bodyMagnification??{})
     const observation=view.observation
     if(observation?.selected&&next.bodies.some(b=>b.id===observation.selected))select(observation.selected)
     setReference(observation?.reference??'world');setOriginMode(observation?.originMode??'world')
@@ -446,6 +448,7 @@ export default function SpatialWorkbench({source,physics,active,astronomy=false,
       <SpatialCanvas {...{engine,select,forecast,comparison,vectors,revision,trailWindow,trailCount,fieldLines,potentialFaces,gizmo,vectorView}}
         selected={body?.id??selected}
         displayPositions={displayPositions}
+        bodyMagnification={bodyMagnification}
         camera={observation} cameraDrag={cameraDrag} setCamera={(next,pan)=>{
           if(pan&&reference==='target'){setReference('world');setCamera(next);return}
           setCamera(following&&next.mode!=='first'?{...next,focus:subtract(next.focus,following)}:next)
@@ -484,6 +487,10 @@ export default function SpatialWorkbench({source,physics,active,astronomy=false,
         <button className="icon" aria-label="重置三维视角" title="重置三维视角" onClick={()=>{setReference('world');setCamera(astronomy?sceneCamera(engine.state()):defaultSpatialCamera)}}><RotateCcw size={17}/></button>
         <button className="button compact" aria-label="放近三维视角" onClick={()=>setCamera(zoomSpatialCamera(camera,.8))}>＋</button>
         <button className="button compact" aria-label="拉远三维视角" onClick={()=>setCamera(zoomSpatialCamera(camera,1.25))}>－</button>
+        {astronomy&&body&&!replay&&<label className="spatial-object-scale">天体显示倍率 <select aria-label="选中天体显示倍率" value={bodyMagnification[body.id]??1}
+          onChange={e=>{const factor=+e.target.value;setBodyMagnification(state=>({...state,[body.id]:factor}))}}>
+          {[.5,1,2,4,8,16].map(factor=><option key={factor} value={factor}>{factor}×</option>)}
+        </select></label>}
         {camera.mode==='first'&&<div className="spatial-movement" role="group" aria-label="第一人称移动">
           {([['w','前进','↑'],['a','左移','←'],['s','后退','↓'],['d','右移','→']] as const).map(([key,label,icon])=>
             <button className="button compact" key={key} aria-label={label} title={label} onClick={()=>setCamera(moveFirstPerson(camera,key))}>{icon}</button>)}

@@ -15,7 +15,7 @@ import { findSurfaceSnap, type SurfaceSnap } from './surfaceSnap'
 import { resizeBody, resizeCursor, resizeHandleAt } from './resizeBody'
 import { pointerBearing, rotationGuide, turnBetween } from './rotationHandle'
 import type { PhysicalInput } from './interventions'
-import { drawnBody, drawnShapes, type DrawnShape } from './drawnShapes'
+import { drawnBody, drawnShapes, snapTrackEnds, type DrawnShape } from './drawnShapes'
 import { connectionAssembly,connectionGroupName,connectionName,connectionTools,makeConnection,type ConnectionTool } from './springs'
 
 const displayLabels = {velocity:'速度矢量',acceleration:'加速度矢量',forces:'力矢量',trails:'运动轨迹',reference:'理论轨迹'} as const
@@ -648,7 +648,9 @@ export function Viewport(props:ViewportProps) {
       return
     }
     if(d.type==='draw') {
-      setInkPreview(drawnBody(props.drawShape,d.from,world,props.ink.color,'draft'))
+      const ends=(!e.altKey&&['curve','segment','arc','quarter-arc','semicircle'].includes(props.drawShape))
+        ?snapTrackEnds(d.from,world,scene.bodies,12/camera.scale):[d.from,world] as const
+      setInkPreview(drawnBody(props.drawShape,...ends,props.ink.color,'draft'))
       return
     }
     if(d.type==='erase') {
@@ -708,7 +710,9 @@ export function Viewport(props:ViewportProps) {
     if(d.type==='draw') {
       cancelDrag()
       if(Math.hypot(pixel.x-d.pixel.x,pixel.y-d.pixel.y)<4)return
-      const result=drawnBody(props.drawShape,d.from,b,props.ink.color,crypto.randomUUID())
+      const ends=(!e.altKey&&['curve','segment','arc','quarter-arc','semicircle'].includes(props.drawShape))
+        ?snapTrackEnds(d.from,b,scene.bodies,12/camera.scale):[d.from,b] as const
+      const result=drawnBody(props.drawShape,...ends,props.ink.color,crypto.randomUUID())
       if(result)add({...result,strokeWidth:props.ink.width},true)
       else report('图形太小，请在画布上拖出更大的范围。')
       return

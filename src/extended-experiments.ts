@@ -12,6 +12,10 @@ export const extendedSchema=z.discriminatedUnion('extension',[
   })}),
   z.object({...header,domain:z.literal('electromagnetism'),extension:z.literal('particle'),settings:z.object({
     mass:range(1e-32,100),charge:range(-10,10),ex:range(-100,100),ey:range(-100,100),bz:range(-10,10),vx:range(-1e7,1e7),vy:range(-1e7,1e7),
+    gravity:range(0,100).optional(),gap:range(0,100).optional(),
+  })}),
+  z.object({...header,domain:z.literal('electromagnetism'),extension:z.literal('hall'),settings:z.object({
+    current:range(-5,5),field:range(-10,10),density:range(1e19,1e30),thickness:range(.000001,.05),carrier:z.enum(['electron','hole']),
   })}),
   z.object({...header,domain:z.literal('electromagnetism'),extension:z.literal('rc'),settings:z.object({
     voltage:range(-100,100),resistance:range(10,100000),capacitance:range(1,10000),initialVoltage:range(-100,100),mode:z.enum(['charge','discharge']),
@@ -34,6 +38,7 @@ export const extendedSchema=z.discriminatedUnion('extension',[
 export type ExtendedExperiment=z.infer<typeof extendedSchema>
 export type PendulumSettings=Extract<ExtendedExperiment,{extension:'pendulum'}>['settings']
 export type ParticleSettings=Extract<ExtendedExperiment,{extension:'particle'}>['settings']
+export type HallSettings=Extract<ExtendedExperiment,{extension:'hall'}>['settings']
 export type RcSettings=Extract<ExtendedExperiment,{extension:'rc'}>['settings']
 export type DoublePendulumSettings=Extract<ExtendedExperiment,{extension:'double-pendulum'}>['settings']
 export type InductionSettings=Extract<ExtendedExperiment,{extension:'induction'}>['settings']
@@ -44,6 +49,7 @@ export type Extension=ExtendedExperiment['extension']
 export const extendedTemplates=[
   {id:'pendulum',domain:'mechanics',title:'单摆',description:'比较摆长、重力和振幅如何影响周期。'},
   {id:'particle',domain:'electromagnetism',title:'带电粒子运动',description:'观察均匀电场和磁场如何改变粒子的运动。'},
+  {id:'hall',domain:'electromagnetism',title:'霍尔元件',description:'改变磁场、电流和载流子，测量横向电压。'},
   {id:'rc',domain:'electromagnetism',title:'RC 电路暂态',description:'切换充电与放电，测量电容电压和电流。'},
   {id:'double-pendulum',domain:'mechanics',title:'双摆与混沌',description:'改变微小的初始摆角，比较两次运动和步长误差。'},
   {id:'induction',domain:'electromagnetism',title:'电磁感应',description:'在变化的磁场中测量固定回路的磁通与感应电动势。'},
@@ -60,13 +66,26 @@ export function extensionUrl(extension:Extension,id?:string) {
   return appUrl('/lab?domain='+domain+'&extension='+extension+(id?'&id='+encodeURIComponent(id):''))
 }
 
-export function createExtendedExperiment(extension:Extension):ExtendedExperiment {
+export const particleTemplates=[
+  ['accelerator','静电粒子加速器'],['selector','速度选择器'],['electric-balance','带电粒子重力平衡'],
+] as const
+
+export function particleTemplateUrl(id:string) {return extensionUrl('particle')+'&model='+id}
+
+export function createExtendedExperiment(extension:Extension,variant?:string|null):ExtendedExperiment {
   const now=new Date().toISOString()
   const title=extendedTemplates.find(template=>template.id===extension)!.title
   const header={version:1 as const,id:crypto.randomUUID(),title,createdAt:now,updatedAt:now}
   switch(extension) {
     case 'pendulum':return {...header,domain:'mechanics',extension,settings:{length:1,mass:1,gravity:9.81,angle:20,angularSpeed:0}}
-    case 'particle':return {...header,domain:'electromagnetism',extension,settings:{mass:1,charge:1,ex:0,ey:0,bz:2,vx:3,vy:0}}
+    case 'particle':{
+      const settings:ParticleSettings={mass:1,charge:1,ex:0,ey:0,bz:2,vx:3,vy:0,gravity:0,gap:0}
+      if(variant==='accelerator')Object.assign(settings,{mass:1.67262192595e-27,charge:1.602176634e-19,ex:80,bz:0,vx:5000,gap:.5})
+      if(variant==='selector')Object.assign(settings,{ey:6})
+      if(variant==='electric-balance')Object.assign(settings,{ey:9.81,bz:0,gravity:9.81})
+      return {...header,title:particleTemplates.find(([id])=>id===variant)?.[1]??title,domain:'electromagnetism',extension,settings}
+    }
+    case 'hall':return {...header,domain:'electromagnetism',extension,settings:{current:.02,field:.5,density:1e22,thickness:.0001,carrier:'electron'}}
     case 'rc':return {...header,domain:'electromagnetism',extension,settings:{voltage:5,resistance:1000,capacitance:1000,initialVoltage:0,mode:'charge'}}
     case 'double-pendulum':return {...header,domain:'mechanics',extension,settings:{
       length1:1,length2:1,mass1:1,mass2:1,gravity:9.81,angle1:120,angle2:-20,speed1:0,speed2:0,perturbation:.05,

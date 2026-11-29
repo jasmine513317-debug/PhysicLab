@@ -8,6 +8,7 @@ import { REPLAY_SAMPLE_LIMIT, type RecordedSample, type Replay } from './replay'
 import { FixedStepClock, SAMPLE_EVERY } from './simulation'
 import { inputSchema, type Intervention, type PhysicalInput, type RunTimeline } from './interventions'
 import { RailConstraint } from './railConstraint'
+import { trackNeighbors } from './drawnShapes'
 
 export { SAMPLE_EVERY } from './simulation'
 export class Physics {
@@ -87,8 +88,17 @@ export class Physics {
       if(config.role==='marker'||config.role==='field')continue
       const g = config.geometry
       const fixtures={friction:config.friction,restitution:config.restitution,filterMaskBits:config.rail?0:0xffff}
+      const [previous,next]=trackNeighbors(config,scene.bodies)
       if(g.kind==='surface'&&config.surfaceLine) {
-        b.createFixture(new Edge(Vec2(-g.width/2,g.height/2),Vec2(g.width/2,g.height/2)),fixtures)
+        const edge=new Edge(Vec2(-g.width/2,g.height/2),Vec2(g.width/2,g.height/2))
+        if(previous)edge.setPrevVertex(previous)
+        if(next)edge.setNextVertex(next)
+        b.createFixture(edge,fixtures)
+      } else if(g.kind==='track') {
+        const chain=new Chain(g.vertices,g.closed)
+        if(previous)chain.setPrevVertex(Vec2(previous.x,previous.y))
+        if(next)chain.setNextVertex(Vec2(next.x,next.y))
+        b.createFixture(chain,{...fixtures,density:0})
       } else if(g.kind==='freeform') {
         if(config.type==='static') {
           b.createFixture(new Chain(g.vertices,g.closed),{...fixtures,density:0})
@@ -108,9 +118,8 @@ export class Physics {
       } else {
         const shape = g.kind==='circle' ? new Circle(g.radius)
           : g.kind==='polygon' ? new Polygon(g.vertices)
-          : g.kind==='track' ? new Chain(g.vertices,g.closed)
           : new Box(g.width/2,g.height/2)
-        b.createFixture(shape,{...fixtures,density:g.kind==='track'?0:config.mass/area(g)})
+        b.createFixture(shape,{...fixtures,density:config.mass/area(g)})
       }
       if (config.type==='dynamic') {
         this.samples.set(config.id,[])

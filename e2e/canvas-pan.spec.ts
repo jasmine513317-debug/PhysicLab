@@ -33,6 +33,10 @@ test('pans the 3D sky by default and rotates in the chosen mode without advancin
   expect(rotated.camera.yaw).not.toBe(panned.camera.yaw)
   expect(rotated.camera.focus).toEqual(panned.camera.focus)
   expect(rotated.physical).toEqual(panned.physical)
+  await page.getByLabel('选中天体显示倍率').selectOption('4')
+  const enlarged=await snapshot()
+  expect(enlarged.camera).toEqual(rotated.camera)
+  expect(enlarged.physical).toEqual(rotated.physical)
 })
 
 for(const [route,name] of [

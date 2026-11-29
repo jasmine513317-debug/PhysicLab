@@ -1,6 +1,22 @@
 import { readFile } from 'node:fs/promises'
 import { expect, test } from '@playwright/test'
 
+test('opens the accelerator, toggles its trajectory, and reverses Hall voltage',async({page})=>{
+  await page.goto('/lab?domain=electromagnetism')
+  await page.getByRole('navigation',{name:'静电实验模板'}).getByRole('link',{name:'静电粒子加速器'}).click()
+  await expect(page.getByRole('heading',{name:'静电粒子加速器'})).toBeVisible()
+  await page.getByRole('button',{name:'单步推进'}).click()
+  const trail=page.getByRole('button',{name:'运动轨迹'})
+  await expect(trail).toHaveAttribute('aria-pressed','true')
+  await trail.click()
+  await expect(trail).toHaveAttribute('aria-pressed','false')
+  await page.locator('#app-content').getByRole('link',{name:'霍尔元件',exact:true}).click()
+  const reading=page.getByRole('region',{name:'测量读数'}).locator('dd').first()
+  await expect(reading).toHaveText(/^-.*V$/)
+  await page.getByLabel('载流子',{exact:true}).selectOption('hole')
+  await expect(reading).toHaveText(/^[0-9].*V$/)
+})
+
 test('compares the double pendulum trajectories and clears the run on editing',async({page})=>{
   await page.goto('/lab?extension=double-pendulum')
   await expect(page.getByRole('heading',{name:'初值敏感性与步长误差'})).toBeVisible()

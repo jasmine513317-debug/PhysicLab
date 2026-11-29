@@ -38,7 +38,8 @@ test('draws preset shapes and edits them on the canvas',async({page})=>{
   const bounds=(await canvas.boundingBox())!
   const point=(x:number,y:number)=>({x:bounds.x+x,y:bounds.y+y})
   const shape=page.getByLabel('图形',{exact:true})
-  await expect(shape.locator('option')).toHaveCount(6)
+  await expect(shape.locator('option', {hasText:'四分之一圆弧'})).toHaveCount(1)
+  await expect(shape.locator('option', {hasText:'半圆弧'})).toHaveCount(1)
   await shape.selectOption('square')
   await drawStroke(page,[point(130,100),point(210,180)])
   await shape.selectOption('segment')

@@ -61,7 +61,7 @@ function paintPotential(ctx:CanvasRenderingContext2D,view:View,scene:Electrostat
   ctx.setLineDash([])
 }
 
-function paint(ctx:CanvasRenderingContext2D,view:View,scene:ElectrostaticExperiment,selected:string,axisOrigin:Point) {
+function paint(ctx:CanvasRenderingContext2D,view:View,scene:ElectrostaticExperiment,selected:string,axisOrigin:Point,motion:ReadonlyMap<string,Point[]>) {
   const camera=cameraFor(scene,view)
   const toWorld=(point:Point)=>worldPoint(point,camera,view)
   const toScreen=(point:Point)=>screenPoint(point,camera,view)
@@ -102,6 +102,16 @@ function paint(ctx:CanvasRenderingContext2D,view:View,scene:ElectrostaticExperim
   }
 
   for(const charge of scene.charges) {
+    const path=motion.get(charge.id)
+    if(path&&path.length>1) {
+      ctx.beginPath()
+      for(const [i,sample] of path.entries()) {
+        const p=toScreen(sample)
+        if(i===0)ctx.moveTo(p.x,p.y)
+        else ctx.lineTo(p.x,p.y)
+      }
+      ctx.strokeStyle='#a6bfff99';ctx.lineWidth=1.5;ctx.stroke()
+    }
     const position=toScreen(charge.position)
     const color=charge.nanocoulombs>0?palette.positive:charge.nanocoulombs<0?palette.negative:palette.neutral
     ctx.beginPath();ctx.arc(position.x,position.y,charge.id===selected?13:10,0,2*Math.PI)
@@ -131,11 +141,14 @@ interface Props {
   moveCamera:(point:Point)=>void
   axisOrigin:Point
   moveOrigin?:(point:Point)=>void
+  showMotion:boolean
 }
 
-export function ElectrostaticCanvas({scene,selected,tool,select,add,probe,moveCharge,moveCamera,axisOrigin,moveOrigin}:Props) {
+export function ElectrostaticCanvas({scene,selected,tool,select,add,probe,moveCharge,moveCamera,axisOrigin,moveOrigin,showMotion}:Props) {
   const canvas=useRef<HTMLCanvasElement>(null)
-  const latest=useRef({scene,selected,axisOrigin})
+  const latest=useRef({scene,selected,axisOrigin,showMotion})
+  const motion=useRef(new Map<string,Point[]>())
+  const noMotion=useRef(new Map<string,Point[]>())
   const frame=useRef(0)
   const drag=useRef<{pointer:number;start:Point;origin:Point;scale:number;charge?:string;axis?:boolean;clickProbe?:Point;moved?:boolean}|null>(null)
   function schedulePaint() {
@@ -149,10 +162,23 @@ export function ElectrostaticCanvas({scene,selected,tool,select,add,probe,moveCh
       if(element.width!==width)element.width=width
       if(element.height!==height)element.height=height
       ctx.setTransform(dpr,0,0,dpr,0,0)
-      paint(ctx,view,latest.current.scene,latest.current.selected,latest.current.axisOrigin)
+      const {scene,selected,axisOrigin,showMotion}=latest.current
+      paint(ctx,view,scene,selected,axisOrigin,showMotion?motion.current:noMotion.current)
     })
   }
-  useLayoutEffect(()=>{latest.current={scene,selected,axisOrigin};schedulePaint()},[scene,selected,axisOrigin])
+  useLayoutEffect(()=>{
+    if(latest.current.scene.id!==scene.id)motion.current.clear()
+    for(const [id] of motion.current)if(!scene.charges.some(charge=>charge.id===id))motion.current.delete(id)
+    for(const charge of scene.charges) {
+      const previous=latest.current.scene.charges.find(item=>item.id===charge.id)?.position
+      if(!previous||previous.x===charge.position.x&&previous.y===charge.position.y)continue
+      const path=motion.current.get(charge.id)??[previous]
+      path.push(charge.position)
+      if(path.length>600)path.shift()
+      motion.current.set(charge.id,path)
+    }
+    latest.current={scene,selected,axisOrigin,showMotion};schedulePaint()
+  },[scene,selected,axisOrigin,showMotion])
   useLayoutEffect(()=>{
     const observer=new ResizeObserver(schedulePaint)
     observer.observe(canvas.current!)

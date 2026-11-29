@@ -596,6 +596,7 @@ kbd {font:11px var(--mono);padding:1px 4px;background:var(--panel);border:1px so
 .spatial-camera {position:absolute;top:8px;left:8px;display:flex;gap:4px}
 .spatial-movement {display:flex;gap:4px}
 .spatial-camera {right:8px;flex-wrap:wrap}
+.spatial-object-scale {display:inline-flex;align-items:center;gap:6px;padding:0 6px;background:var(--panel);border:1px solid var(--line);border-radius:6px;font-size:.75rem}
 .spatial-properties {position:absolute;right:8px;top:54px;bottom:8px;width:min(340px,calc(100% - 16px));overflow:auto;display:flex;flex-direction:column;gap:8px;padding:12px;background:var(--panel);border:1px solid var(--line-strong);border-radius:var(--radius-md)}
 .spatial-properties>label {display:flex;justify-content:space-between;align-items:center;gap:8px}
 .spatial-properties input[type=number] {width:84px}

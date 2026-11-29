@@ -5,7 +5,7 @@ import { createElectrostaticExperiment, electrostaticTemplates, MAX_CHARGES, sam
 import { loadElectrostatic, saveElectrostatic } from './repository'
 import { downloadText } from './download'
 import { appUrl } from './routes'
-import { extendedTemplates, extensionUrl } from './extended-experiments'
+import { extendedTemplates, extensionUrl,particleTemplateUrl } from './extended-experiments'
 import type { Point } from './model'
 import { formatNumber } from './numberFormat'
 import { ExperimentData } from './ExperimentData'
@@ -82,6 +82,7 @@ function ElectrostaticEditor({initial,initiallySaved,updateSavedAddress}:{initia
   const [axisMode,setAxisMode]=useState<'manual'|'charge'|'probe'>('manual')
   const [axisOrigin,setAxisOrigin]=useState({x:0,y:0})
   const [dragAxis,setDragAxis]=useState(false)
+  const [showMotion,setShowMotion]=useState(true)
   const [saving,setSaving]=useState(false)
   const [error,setError]=useState('')
   const [variables,setVariables]=useState(false)
@@ -141,6 +142,7 @@ function ElectrostaticEditor({initial,initiallySaved,updateSavedAddress}:{initia
         <span className="rail-label" aria-hidden="true">模板</span>
         {electrostaticTemplates.map(template=><a className="button compact" key={template.id} href={appUrl('/lab?domain=electromagnetism&preset='+template.id)}>{template.title}</a>)}
         {extendedTemplates.filter(template=>template.domain==='electromagnetism').map(template=><a className="button compact" key={template.id} href={extensionUrl(template.id)}>{template.title}</a>)}
+        <a className="button compact" href={particleTemplateUrl('accelerator')}>静电粒子加速器</a>
         <a className="button compact" href={appUrl('/lab?domain=electromagnetism&new=1')}><Plus size={14}/> 空白静电实验</a>
       </nav>
       <div className="electric-actions">
@@ -157,13 +159,14 @@ function ElectrostaticEditor({initial,initiallySaved,updateSavedAddress}:{initia
             disabled={capacity&&(id==='positive'||id==='negative')} onClick={()=>setTool(id)}><Icon size={15} aria-hidden="true"/> {label}</button>)}
         </div>
         <div className="observation-controls">
+          <button type="button" className="button compact" aria-pressed={showMotion} onClick={()=>setShowMotion(value=>!value)}>运动轨迹</button>
           <button type="button" className="button compact" aria-pressed={dragAxis} onClick={()=>{setAxisMode('manual');setDragAxis(!dragAxis)}}>拖动坐标原点</button>
           <select aria-label="电场坐标参考" value={axisMode} onChange={e=>{setDragAxis(false);setAxisMode(e.target.value as typeof axisMode)}}>
             <option value="manual">手动原点</option><option value="charge">跟随选中电荷</option><option value="probe">跟随探针</option>
           </select>
         </div>
         <div className="electric-viewport stage-bezel">
-          <ElectrostaticCanvas scene={scene} selected={selected} tool={tool} select={setSelected} add={add} probe={moveProbe}
+          <ElectrostaticCanvas scene={scene} selected={selected} tool={tool} select={setSelected} add={add} probe={moveProbe} showMotion={showMotion}
             axisOrigin={axisMode==='probe'?scene.probe:axisMode==='charge'?charge?.position??axisOrigin:axisOrigin} moveOrigin={dragAxis?setAxisOrigin:undefined}
             moveCharge={(id,point)=>changeCharge(id,{position:bounded(point)})}
             moveCamera={point=>setScene(current=>({...current,camera:{...current.camera,...bounded(point)}}))}/>
