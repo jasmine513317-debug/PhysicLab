@@ -38,14 +38,11 @@ export function SplashScreen({ completed=0, leaving=false, storageUnavailable=fa
         </header>
         <div className="home-hero-grid">
           <div className="launch-brand">
-            <div className="launch-wordmark"><Atom aria-hidden="true" strokeWidth={1.5}/><span>PhysicLab</span></div>
-            <p className="home-brand-line">让想法，成为实验。</p>
             <h1>交互式物理实验室</h1>
-            <p className="home-hero-lead">在同一工作区搭建场景、运行模拟并分析实验数据。</p>
-            <p className="home-hero-fact"><span aria-hidden="true"/>5 个经典实验模板可直接开始</p>
+            <p className="home-hero-lead">搭建场景，运行模拟，分析数据。</p>
             <div className="home-hero-actions">
-              <a className="launch-enter" href={appUrl('/lab?new=1&choose=1')}>创建实验<ArrowRight size={16} aria-hidden="true"/></a>
-              <a className="home-secondary-link" href="#domains">选择实验学科</a>
+              <a className="launch-enter" href={appUrl('/lab?new=1&choose=1')}>开始实验<ArrowRight size={16} aria-hidden="true"/></a>
+              <a className="home-secondary-link" href="#domains">浏览实验方向</a>
             </div>
           </div>
         </div>
