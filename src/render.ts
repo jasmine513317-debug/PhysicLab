@@ -142,6 +142,7 @@ export function drawScene(ctx:CanvasRenderingContext2D, view:View, camera:Camera
   physics?:Physics; selected?:string; overlay?:Overlay; trailSince?:number; baseline?:Sample[]; diagram?:boolean; replay?:ReplayView; move?:Map<string,Point>; snap?:SurfaceSnap; highlight?:string; dash?:number
   editing?:string; edit?:{body:BodyConfig;scaleAnchor?:(anchor:Point)=>Point}; rotating?:boolean; hidden?:ReadonlySet<string>; erase?:EraseView
   forcePreview?:Point; inkPreview?:BodyConfig;selection?:ReadonlySet<string>
+  centerHints?:ReadonlySet<string>
 }={}) {
   const {width,height}=view
   const {physics, selected, overlay, baseline, diagram, replay, move, snap, highlight, dash, edit, hidden, erase}=options
@@ -242,7 +243,7 @@ export function drawScene(ctx:CanvasRenderingContext2D, view:View, camera:Camera
     const velocity=pose?{x:pose.vx,y:pose.vy}:live?.getLinearVelocity()??b.velocity
     const acceleration=pose?{x:pose.ax,y:pose.ay}:physics?.acceleration.get(b.id)??gravityVector(scene.environment)
     shape(ctx,edited??b,at,angle,camera.scale,b.id===selected||Boolean(options.selection?.has(b.id)),manyBodies&&b.id!==selected,b.id===highlight?dash:undefined)
-    centerMark(ctx,at,b.id===selected||Boolean(options.selection?.has(b.id)))
+    if(options.centerHints?.has(b.id))centerMark(ctx,at,b.id===selected||Boolean(options.selection?.has(b.id)))
     if (b.type==='static') continue
     function drawVector(vector:Point, scale:number, color:string, label:string,unit:VectorUnit) {
       const factor=scale*(display.unitScale?.[unit]??1)*display.vectorScale*camera.scale

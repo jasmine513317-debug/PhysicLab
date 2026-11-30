@@ -220,6 +220,7 @@ export function Viewport(props:ViewportProps) {
   const latest=useRef(props)
   latest.current=props
   const drag=useRef<Drag|null>(null)
+  const pointerKnown=useRef(false)
   const touches=useRef(new Map<number,Point>())
   const pinch=useRef<{distance:number;center:Point;camera:Camera}|undefined>(undefined)
   const space=useRef(false)
@@ -320,6 +321,7 @@ export function Viewport(props:ViewportProps) {
       let overlay:Overlay|undefined
       if(anchor) overlay={points:[anchor.world,position],color:'#e8b779',dash:[5,4]}
       const move=d?.type==='select'&&d.moved?draggedPositions(d,d.now):undefined
+      const centerHints=centerHintsAt(position,move,d)
       const turning=anglePreview&&progress<1&&!reducedMotion.matches
         ?scene.bodies.find(b=>b.id===anglePreview.id&&b.angle===anglePreview.to):undefined
       const edit=d?.body&&d.moved?transformBody(d,d.now):turning&&anglePreview
@@ -331,7 +333,7 @@ export function Viewport(props:ViewportProps) {
         ctx!.setTransform(dpr,0,0,dpr,0,0)
         const tracked=stage.originTarget&&!replay?physics.bodies.get(stage.originTarget):undefined
         const coordinates=originPreview??(tracked?{...scene.coordinates,origin:tracked.getPosition()}:scene.coordinates)
-        drawScene(ctx!,view,camera,{...scene,coordinates},display,{physics:replay?undefined:physics,selected,selection:replay?undefined:stage.selection,overlay,trailSince,baseline,replay,move,snap:d?.snap,editing:stage.editing,edit,rotating:Boolean(d?.type==='rotate'&&d.moved||turning),highlight,dash:animate?-(now*.034)%14:0,hidden:erasePreview?.hidden,erase:eraserView,inkPreview:stage.inkPreview,forcePreview:stage.forcePreview})
+        drawScene(ctx!,view,camera,{...scene,coordinates},display,{physics:replay?undefined:physics,selected,selection:replay?undefined:stage.selection,overlay,trailSince,baseline,replay,move,snap:d?.snap,editing:stage.editing,edit,rotating:Boolean(d?.type==='rotate'&&d.moved||turning),highlight,dash:animate?-(now*.034)%14:0,hidden:erasePreview?.hidden,erase:eraserView,inkPreview:stage.inkPreview,forcePreview:stage.forcePreview,centerHints})
       } catch {
         if(!failed) latest.current.report('无法绘制当前场景。请重置视图或重新加载实验。')
         failed=true
@@ -370,6 +372,46 @@ export function Viewport(props:ViewportProps) {
   function points(e:ReactMouseEvent<HTMLCanvasElement>) {
     const rect=e.currentTarget.getBoundingClientRect(), pixel={x:e.clientX-rect.left,y:e.clientY-rect.top}
     return {pixel,world:worldPoint(pixel,camera,rect)}
+  }
+  function centerHintsAt(pointer:Point,move:Map<string,Point>|undefined,d:Drag|null) {
+    const hints=new Set<string>()
+    if(!pointerKnown.current)return hints
+    const tolerance=15/camera.scale
+    const pose=(body:BodyConfig)=>{
+      const live=physics.bodies.get(body.id)
+      return {position:move?.get(body.id)??live?.getPosition()??body.position,angle:live?.getAngle()??body.angle}
+    }
+    const anchors=scene.joints.map(joint=>{
+      const a=scene.bodies.find(body=>body.id===joint.a),b=scene.bodies.find(body=>body.id===joint.b)
+      if(!a||!b)return undefined
+      const pa=pose(a),pb=pose(b),oa=rotate(joint.anchorA,pa.angle),ob=rotate(joint.anchorB,pb.angle)
+      return {joint,a:{x:pa.position.x+oa.x,y:pa.position.y+oa.y},b:{x:pb.position.x+ob.x,y:pb.position.y+ob.y}}
+    }).filter((item):item is NonNullable<typeof item>=>Boolean(item))
+    for(const body of scene.bodies) {
+      const current=pose(body)
+      if(containsPoint({...body,...current},pointer,tolerance))hints.add(body.id)
+    }
+    for(const {joint,a,b} of anchors) {
+      if(pointSegmentDistance(pointer,a,b)<=tolerance) {hints.add(joint.a);hints.add(joint.b)}
+    }
+    if(d?.type==='select'&&d.moved&&d.body) {
+      const moving=scene.bodies.find(body=>body.id===d.body!.id)
+      const position=move?.get(d.body.id)
+      if(moving&&position) {
+        const radius=geometryRadius(moving),at=position
+        for(const other of scene.bodies) {
+          if(other.id===moving.id)continue
+          const otherPose=pose(other)
+          if(Math.hypot(at.x-otherPose.position.x,at.y-otherPose.position.y)<=radius+geometryRadius(other)+tolerance) {
+            hints.add(moving.id);hints.add(other.id)
+          }
+        }
+        for(const {joint,a,b} of anchors)if(pointSegmentDistance(at,a,b)<=radius+tolerance) {
+          hints.add(moving.id);hints.add(joint.a);hints.add(joint.b)
+        }
+      }
+    }
+    return hints
   }
   function cancelHold() {
     if(hold.current!==null)clearTimeout(hold.current)
@@ -652,6 +694,7 @@ export function Viewport(props:ViewportProps) {
     e.preventDefault()
     e.currentTarget.focus()
     const {pixel,world}=points(e)
+    pointerKnown.current=true
     setRopeConnectCandidate(undefined)
     const forcedPan=e.button===1||e.shiftKey||space.current||isReplay
     const type=forcedPan?'pan':originEditing?'origin':drawPointer?'draw':erasePointer?'erase':tool
@@ -770,6 +813,7 @@ export function Viewport(props:ViewportProps) {
       }
     }
     const {pixel,world}=points(e)
+    pointerKnown.current=true
     setPosition(world)
     const d=drag.current
     if(!d && editing) {
@@ -936,7 +980,7 @@ export function Viewport(props:ViewportProps) {
   return <section className="viewport stage-bezel" aria-label="模拟视图">
     <canvas ref={canvas} tabIndex={0} aria-label="物理场景" data-tool={isReplay?'pan':originEditing?'origin':tool}
       style={tool==='draw'?{cursor:'crosshair'}:tool==='eraser'?{cursor:'none'}:originEditing||editing&&cursor?{cursor:originEditing?'crosshair':cursor}:undefined}
-      onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={e=>{
+      onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerLeave={()=>{pointerKnown.current=false}} onPointerCancel={e=>{
         touches.current.delete(e.pointerId);pinch.current=undefined;cancelDrag()
       }}
       onLostPointerCapture={e=>{
@@ -1072,6 +1116,20 @@ function translatedPosition(drag:Drag,point:Point,start:Point) {
 }
 function draggedPositions(drag:Drag,point:Point) {
   return new Map([...drag.positions].map(([id,p])=>[id,translatedPosition(drag,point,p)]))
+}
+
+function geometryRadius(body:BodyConfig) {
+  const geometry=body.geometry
+  if(geometry.kind==='circle')return geometry.radius
+  if(geometry.kind==='ellipse')return Math.max(geometry.radiusX,geometry.radiusY)
+  if(geometry.kind==='rectangle'||geometry.kind==='surface')return Math.hypot(geometry.width,geometry.height)/2
+  return Math.max(.03,...geometry.vertices.map(point=>Math.hypot(point.x,point.y)))
+}
+
+function pointSegmentDistance(point:Point,a:Point,b:Point) {
+  const dx=b.x-a.x,dy=b.y-a.y,length=dx*dx+dy*dy
+  const t=length?Math.max(0,Math.min(1,((point.x-a.x)*dx+(point.y-a.y)*dy)/length)):0
+  return Math.hypot(point.x-a.x-t*dx,point.y-a.y-t*dy)
 }
 
 function updateRopeLengths(bodies:BodyConfig[],joints:Spring[],moved:Map<string,Point>) {
