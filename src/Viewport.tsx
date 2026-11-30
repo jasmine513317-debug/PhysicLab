@@ -18,7 +18,7 @@ import { resizeBody, resizeCursor, resizeHandleAt } from './resizeBody'
 import { pointerBearing, rotationGuide, turnBetween } from './rotationHandle'
 import type { PhysicalInput } from './interventions'
 import { drawnBody, drawnShapes, snapTrackEnds, type DrawnShape } from './drawnShapes'
-import { connectionAssembly,connectionGroupName,connectionName,connectionTools,makeConnection,type ConnectionTool } from './springs'
+import { connectionAssembly,connectionGroupName,connectionName,connectionTools,makeConnection,setConnectionChainPose,setConnectionPose,type ConnectionTool } from './springs'
 
 const displayLabels = {velocity:'速度矢量',acceleration:'加速度矢量',forces:'力矢量',trails:'运动轨迹',reference:'理论轨迹'} as const
 const widthLabels = ['细','中','粗'] as const
@@ -33,11 +33,14 @@ type ToolsProps = {
   drawShape:DrawnShape; setDrawShape:(shape:DrawnShape)=>void
   setVectorEdit:(mode:string)=>void
   connectionTool:ConnectionTool;setConnectionTool:(kind:ConnectionTool)=>void
+  connectionAngle?:number;setConnectionAngle:(degrees:number|undefined)=>void
 }
 export type Primitive='circle'|'rectangle'|'floor'|'ramp'
-export function Tools({tool,setTool,display,toggle,locked=false,ink,setInk,addPrimitive,drawShape,setDrawShape,setVectorEdit,connectionTool,setConnectionTool}:ToolsProps) {
+export function Tools({tool,setTool,display,toggle,locked=false,ink,setInk,addPrimitive,drawShape,setDrawShape,setVectorEdit,connectionTool,setConnectionTool,connectionAngle,setConnectionAngle}:ToolsProps) {
   const [paletteOpen,setPaletteOpen]=useState(false)
   const [eraserOpen,setEraserOpen]=useState(false)
+  const [connectionAngleText,setConnectionAngleText]=useState(connectionAngle===undefined?'':String(connectionAngle))
+  useEffect(()=>setConnectionAngleText(connectionAngle===undefined?'':String(connectionAngle)),[connectionAngle])
   useEffect(()=>{
     if(tool!=='draw')setPaletteOpen(false)
     if(tool!=='eraser')setEraserOpen(false)
@@ -115,7 +118,16 @@ export function Tools({tool,setTool,display,toggle,locked=false,ink,setInk,addPr
         <select aria-label="连接件" value={connectionTool} disabled={locked} onChange={e=>setConnectionTool(e.target.value as ConnectionTool)}>
           {connectionTools.map(([kind,label])=><option key={kind} value={kind}>{kind==='rod'?'刚性杆（轻杆）':label}</option>)}
         </select>
-        <span className="context-hint">先点物体，再点目标或空白处</span>
+        {(connectionTool==='rope'||connectionTool==='massRope')&&<label className="context-angle">绳角
+          <input aria-label="新建绳子的角度" type="number" min={-360} max={360} step="any" placeholder="自动" value={connectionAngleText}
+            disabled={locked} onChange={e=>setConnectionAngleText(e.target.value)} onBlur={()=>{
+              if(connectionAngleText.trim()===''){setConnectionAngle(undefined);return}
+              const degrees=Number(connectionAngleText)
+              if(Number.isFinite(degrees)&&degrees>=-360&&degrees<=360)setConnectionAngle(degrees)
+              else setConnectionAngleText(connectionAngle===undefined?'':String(connectionAngle))
+            }} onKeyDown={e=>{if(e.key==='Enter')e.currentTarget.blur()}}/><span>°</span>
+        </label>}
+        <span className="context-hint">先点物体或空白固定点，再点目标物体；也可点空白留出活动端</span>
       </>}
     </div>
     {paletteOpen&&tool==='draw'&&<div className="ink-palette" role="group" aria-label="画笔颜色">
@@ -196,6 +208,7 @@ interface ViewportProps {
   ink:InkPrefs
   drawShape:DrawnShape
   connectionTool:ConnectionTool
+  connectionAngle?:number
   applyInput:(id:string,input:PhysicalInput)=>void
   applyVelocity:(id:string,value:Point)=>void
   anglePreview?:{id:string;from:number;to:number;start:number}
@@ -223,7 +236,7 @@ export function Viewport(props:ViewportProps) {
   const [position,setPosition]=useState<Point>({x:0,y:0})
   const [multiSelect,setMultiSelect]=useState(false)
   const [selection,setSelection]=useState<ReadonlySet<string>>(()=>new Set())
-  const [anchor,setAnchor]=useState<{id:string; local:Point; world:Point}|null>(null)
+  const [anchor,setAnchor]=useState<{id:string; local:Point; world:Point;body?:BodyConfig}|null>(null)
   const [inkPreview,setInkPreview]=useState<BodyConfig>()
   const [forcePreview,setForcePreview]=useState<Point>()
   const [erasePreview,setErasePreview]=useState<EraseResult>()
@@ -525,7 +538,20 @@ export function Viewport(props:ViewportProps) {
     const connection=makeConnection(props.connectionTool,anchor,{id:hit.id,world,local:local(world,hit.position,hit.angle)})
     if(!connection){report('两个连接点相隔至少 0.1 m。');return}
     const {nodes,joints}=connection
-    const bodies=[...scene.bodies,...(created?[created]:[]),...nodes]
+    let bodies=[...scene.bodies,...(anchor.body?[anchor.body]:[]),...(created?[created]:[]),...nodes]
+    if(props.connectionAngle!==undefined&&joints[0].connection==='rope') {
+      const radians=props.connectionAngle*Math.PI/180
+      const angle=Math.atan2(Math.sin(radians),-Math.cos(radians))
+      const assembly=joints[0].group?setConnectionChainPose(bodies,joints,connection.joints.reduce((sum,joint)=>sum+joint.restLength,0),angle):undefined
+      if(assembly)bodies=assembly
+      else {
+        const a=bodies.find(item=>item.id===joints[0].a),b=bodies.find(item=>item.id===joints[0].b)
+        if(a&&b) {
+          const moved=setConnectionPose(a,b,joints[0],joints[0].restLength,angle)
+          if(moved)bodies=bodies.map(item=>item.id===moved.id?moved:item)
+        }
+      }
+    }
     if(change({bodies,joints:[...scene.joints,...joints]},true)) {setAnchor(null);select(joints[0].group??joints[0].id)}
   }
   function onDown(e:ReactPointerEvent<HTMLCanvasElement>) {
@@ -609,6 +635,9 @@ export function Viewport(props:ViewportProps) {
           type:fixed?'dynamic':'static',mass:.05,color:'amber',
         })
         commitConnection(end,world,end)
+      } else if(props.connectionTool==='rope'||props.connectionTool==='massRope') {
+        const fixed=body('固定端点',{kind:'circle',radius:.04},world.x,world.y,{type:'static',mass:.05,color:'amber'})
+        setAnchor({id:fixed.id,world,local:{x:0,y:0},body:fixed})
       }
       return
     }

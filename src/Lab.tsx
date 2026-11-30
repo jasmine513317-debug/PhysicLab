@@ -53,6 +53,7 @@ export function Lab({initial,initiallySaved,active,spaceAstronomy=false,spaceEle
   const [tool,setTool]=useState<Tool>('select')
   const [drawShape,setDrawShape]=useState<DrawnShape>('circle')
   const [connectionTool,setConnectionTool]=useState<ConnectionTool>('spring')
+  const [connectionAngle,setConnectionAngle]=useState<number>()
   const [anglePreview,setAnglePreview]=useState<{id:string;from:number;to:number;start:number}>()
   const [ink,setInkState]=useState<InkPrefs>(loadInkPrefs)
   function setInk(patch:Partial<InkPrefs>) {
@@ -445,7 +446,7 @@ export function Lab({initial,initiallySaved,active,spaceAstronomy=false,spaceEle
         <Viewport scene={replay?.scene??scene} active={active&&!spatial} camera={camera} setCamera={setCamera} physics={engine} resetCamera={()=>setCamera(fit((replay?.scene??scene).camera))} tool={tool} setTool={setTool} selected={selected} running={running} pause={()=>{setRunning(false);showTime(engine.time)}}
           replay={replayTracks?{tracks:replayTracks,index:replayIndex,externalForceApplied:replay?.externalForceApplied}:undefined}
           display={display} setDisplay={setDisplay} trailSince={trailSince} baseline={isReplay?undefined:baseline?.samples} select={select} change={change} remove={remove} report={setError}
-          ink={ink} drawShape={drawShape} connectionTool={connectionTool} applyInput={applyInput} applyVelocity={applyVelocity} anglePreview={running?undefined:anglePreview} openProperties={id=>{select(id);setPropertyTab('object');setPanel('properties')}}/>}
+          ink={ink} drawShape={drawShape} connectionTool={connectionTool} connectionAngle={connectionAngle} applyInput={applyInput} applyVelocity={applyVelocity} anglePreview={running?undefined:anglePreview} openProperties={id=>{select(id);setPropertyTab('object');setPanel('properties')}}/>}
         {replay&&<ReplayControls replay={replay} index={replayIndex} seek={setReplayIndex} close={closeReplay} save={()=>saveRecording(replay)} active={active}/>}
         <div className="status-bar">
           <span className={running?'sim-status running':'sim-status'}><i/>{status}</span>
@@ -462,7 +463,7 @@ export function Lab({initial,initiallySaved,active,spaceAstronomy=false,spaceEle
           externalForceApplied={replay?replay.externalForceApplied:engine.externalForceApplied}/></div>}
         {!modelView||isReplay?<Tools locked={isReplay} tool={tool} setTool={setTool} display={display} toggle={key=>setDisplay({...display,[key]:!display[key]})}
           ink={ink} setInk={setInk} addPrimitive={addPrimitive} drawShape={drawShape} setDrawShape={setDrawShape}
-          connectionTool={connectionTool} setConnectionTool={setConnectionTool} setVectorEdit={mode=>setDisplay({...display,editForce:mode==='force',editVelocity:mode==='velocity'})}/>:
+          connectionTool={connectionTool} setConnectionTool={setConnectionTool} connectionAngle={connectionAngle} setConnectionAngle={setConnectionAngle} setVectorEdit={mode=>setDisplay({...display,editForce:mode==='force',editVelocity:mode==='velocity'})}/>:
           <div className="apparatus-tools"><button className="button compact" aria-pressed={display.trails} onClick={()=>setDisplay({...display,trails:!display.trails})}>运动轨迹</button>
             <button className="button compact" onClick={()=>setModelView(false)}>返回平面编辑</button></div>}
       </div>

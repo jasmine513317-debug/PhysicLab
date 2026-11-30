@@ -216,6 +216,8 @@ small,.muted {color:var(--dim)}
 .tool-rule {height:26px;width:1px;background:var(--line);margin:0 5px;flex-shrink:0}
 .tool-context {display:flex;align-items:center;gap:10px;margin-left:auto;min-width:0;overflow-x:auto;scrollbar-width:none;padding-left:14px;border-left:1px solid var(--line)}
 .tool-context::-webkit-scrollbar {display:none}
+.context-angle {display:flex;align-items:center;gap:4px;color:var(--dim);font-size:10px;white-space:nowrap}
+.context-angle input {width:62px;height:28px;padding:0 5px;border:1px solid var(--line);border-radius:5px;background:#101012;color:var(--text);font:11px var(--mono);font-variant-numeric:tabular-nums}
 .context-group {display:flex;align-items:center;gap:4px;flex-shrink:0}
 .context-label {font:500 9.5px var(--mono);letter-spacing:.06em;color:var(--dim);white-space:nowrap}
 .context-swatch {width:20px;height:20px;padding:0;border-radius:50%;border:2px solid #ffffff33;box-shadow:inset 0 0 0 1px #0006;flex-shrink:0}
