@@ -71,6 +71,37 @@ input::placeholder, textarea::placeholder { color: #718499; }
 .launch-home .home-hero-lead { max-width: 560px; margin-inline: auto; }
 .launch-home .home-hero-actions { justify-content: center; margin-top: 32px; }
 .launch-home .launch-space { background: radial-gradient(ellipse at 74% 53%, #173958 0%, #0c1b2d 36%, #080d16 78%); }
+.launch-home .studio-home-body {
+  position: relative;
+  isolation: isolate;
+  gap: clamp(44px, 6vw, 78px);
+  padding-top: clamp(48px, 6vw, 84px);
+}
+.launch-home .studio-home-section { gap: clamp(15px, 2vw, 24px); }
+.launch-home .studio-home-heading { align-items: center; }
+.launch-home .studio-home-heading h2 { line-height: 1.2; }
+.launch-home .studio-home-featured > a { min-height: 150px; }
+.launch-home .home-recent-section { max-width: none; }
+
+.launch-home .studio-home-body::before,
+.studio-shell .chooser-column-body::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  color: var(--domain, var(--accent));
+  background:
+    radial-gradient(circle at 19% 31%, currentColor 0 .7px, transparent 1.5px) 0 0 / 103px 79px,
+    radial-gradient(circle at 72% 63%, #e2efff 0 .6px, transparent 1.4px) 12px 16px / 137px 97px,
+    radial-gradient(circle at 42% 19%, #e9bb70 0 .6px, transparent 1.6px) 4px 11px / 197px 129px;
+  mask-image: linear-gradient(112deg, transparent 16%, #000 84%);
+  opacity: .34;
+  animation: surface-particle-drift 38s ease-in-out infinite alternate;
+}
+.launch-home .studio-home-body::before { z-index: -1; }
+@keyframes surface-particle-drift {
+  to { background-position: 12px 9px, -6px 24px, 18px -3px; opacity: .46; }
+}
 @media (max-width: 900px) {
   .launch-home .home-hero-grid { width: calc(100% - 48px); padding-block: 34px 44px; }
 }
@@ -192,6 +223,7 @@ input::placeholder, textarea::placeholder { color: #718499; }
   position: absolute;
   top: -8px;
   bottom: auto;
+  left: auto;
   right: clamp(18px, 11vw, 142px);
   width: 134px;
   height: 90px;
@@ -236,7 +268,7 @@ input::placeholder, textarea::placeholder { color: #718499; }
 }
 .studio-shell .chooser-column:first-child { grid-row: 1 / span 2; min-height: 374px; }
 .studio-shell .chooser-column:nth-child(2) { grid-column: 2; grid-row: 1; }
-.studio-shell .chooser-column:nth-child(3) { grid-column: 2; grid-row: 2; transform: translateY(10px); }
+.studio-shell .chooser-column:nth-child(3) { grid-column: 2; grid-row: 2; }
 .studio-shell .chooser-column:first-child { border-left: 1px solid #314253; }
 .studio-shell .chooser-column[data-domain="mechanics"] { --domain: #e8b76f; }
 .studio-shell .chooser-column[data-domain="electromagnetism"] { --domain: #84d2b2; }
@@ -262,7 +294,7 @@ input::placeholder, textarea::placeholder { color: #718499; }
 .studio-shell .chooser-title { margin-top: 21px; color: #f1f6fb; font-size: 23px; }
 .studio-shell .chooser-icon { border-color: color-mix(in srgb, var(--domain) 52%, #40566d); color: var(--domain); }
 .studio-shell .chooser-column:hover .chooser-icon { color: #101a22; }
-.studio-shell .chooser-desc { max-width: 28ch; margin-top: 11px; color: #aebdca; font-size: 12px; line-height: 1.7; }
+.studio-shell .chooser-desc { max-width: 35ch; margin-top: 11px; color: #aebdca; font-size: 13px; line-height: 1.65; }
 .studio-shell .chooser-note { margin-top: auto; padding-top: 14px; color: #8296a9; font-size: 9px; letter-spacing: .08em; }
 .studio-shell .chooser-column .chooser-enter { margin-top: 16px; padding: 13px 0 15px; border-color: #344556; color: #dce9f2; }
 .studio-shell .chooser-column:first-child .chooser-head,
@@ -302,8 +334,8 @@ input::placeholder, textarea::placeholder { color: #718499; }
 .studio-shell .chooser-scene .scene-planet { fill: #a8bfff; filter: drop-shadow(0 0 5px #a8bfff9a); }
 .studio-shell .chooser-scene .scene-planet-small { fill: #d4c8ff; }
 .studio-shell .chooser-spatial {
-  width: min(82%, 960px);
-  margin: 24px clamp(8px, 4vw, 48px) 0 auto;
+  width: 100%;
+  margin: 16px 0 0;
   overflow: hidden;
   border: 1px solid #35485b;
   border-radius: 13px;
@@ -379,9 +411,9 @@ input::placeholder, textarea::placeholder { color: #718499; }
   border-radius: 8px;
 }
 .studio-shell :is(.geometry-tool[aria-pressed=true], .astronomy-toolbar button[aria-pressed=true], .electric-toolbar button[aria-pressed=true]) {
-  color: #dff5fb;
-  border-color: #4b7889;
-  background: #1a3442;
+  color: var(--selected-ink);
+  border-color: var(--selected-border);
+  background: var(--selected-bg);
 }
 .studio-shell :is(.property-row, .inspector-row, .analysis-row) { border-color: #293948; }
 .studio-shell :is(.data-dock, .data-dock-dialog:modal) { border-color: var(--line-strong); }
@@ -400,7 +432,6 @@ input::placeholder, textarea::placeholder { color: #718499; }
   .studio-shell .chooser-column:first-child .chooser-figure { font-size: 76px; }
   .studio-shell .chooser-column:first-child .chooser-title { font-size: 24px; }
   .studio-shell .chooser-scene-mechanics { height: 228px; }
-  .studio-shell .chooser-spatial { width: 90%; margin-top: 20px; }
 }
 @media (max-width: 600px) {
   .studio-shell .studio-filters { display: grid; grid-template-columns: minmax(0, 1fr); padding: 11px; }
@@ -411,7 +442,7 @@ input::placeholder, textarea::placeholder { color: #718499; }
   .studio-shell .experiment-chooser { width: calc(100% - 30px); }
   .studio-shell .experiment-chooser .page-mast { margin-bottom: 18px; }
   .studio-shell .experiment-chooser .page-mast { min-height: 80px; }
-  .studio-shell .experiment-chooser .page-mast::after { right: 4px; width: 84px; height: 57px; opacity: .36; }
+  .studio-shell .experiment-chooser .page-mast::after { right: 4px; width: 84px; height: 57px; opacity: .26; }
   .studio-shell .chooser-triptych { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; gap: 10px; }
   .studio-shell .chooser-column,
   .studio-shell .chooser-column:first-child,
@@ -435,10 +466,14 @@ input::placeholder, textarea::placeholder { color: #718499; }
   html { scroll-behavior: auto; }
   *, *::before, *::after { scroll-behavior: auto !important; }
   .launch-home .launch-brand { animation: none; }
+  .launch-home .studio-home-body::before,
+  .studio-shell .chooser-column-body::before,
   .studio-shell .experiment-chooser .page-mast::after,
   .studio-shell .chooser-scene *,
   .studio-shell .chooser-detail-body li { animation: none; }
 }
+:root[data-quiet=true] .launch-home .studio-home-body::before,
+:root[data-quiet=true] .studio-shell .chooser-column-body::before { animation: none; }
 
 @keyframes chooser-header-orbit { to { transform: rotate(336deg); } }
 @keyframes chooser-trail { to { stroke-dashoffset: -240; } }

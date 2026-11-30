@@ -2,7 +2,7 @@ import { expect,test } from '@playwright/test'
 
 test('opens the J2000 preset, toggles reference layers and preserves the simulated state when changing the camera',async({page})=>{
   await page.goto('/lab?new=1&choose=1')
-  await page.getByRole('region',{name:'基础模型与实验模板'})
+  await page.getByRole('region',{name:'全部实验'})
     .locator('summary').filter({hasText:'天体物理'}).click()
   await page.getByRole('link',{name:'太阳系 · J2000',exact:true}).click()
   const canvas=page.getByLabel('三维实验画布'),grid=page.getByRole('button',{name:'坐标网格'})

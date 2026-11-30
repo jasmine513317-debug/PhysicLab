@@ -2,17 +2,17 @@ import { expect, test } from '@playwright/test'
 import { emptyExperiment } from '../src/model'
 test('keeps the cinematic scene as the home page after initialization',async({page})=>{
   await page.goto('/')
-  await expect(page.getByRole('heading',{name:'让想法，成为实验。',exact:true})).toBeVisible()
-  await expect(page.getByText('PhysicLab',{exact:true})).toBeVisible()
+  await expect(page.getByRole('heading',{name:'交互式物理实验室',exact:true})).toBeVisible()
+  await expect(page.getByRole('link',{name:'PhysicLab 首页'})).toBeVisible()
   await expect(page.getByRole('progressbar')).toHaveCount(0)
-  await expect(page.getByRole('link',{name:'创建实验',exact:true})).toHaveCount(1)
+  await expect(page.getByRole('link',{name:'开始实验',exact:true})).toHaveCount(1)
   await expect(page.locator('.launch-atmosphere')).toBeVisible()
-  await expect(page.getByRole('navigation')).toHaveCount(0)
+  await expect(page.locator('#app-sidebar')).toHaveCount(0)
   await expect(page.locator('.home-domains,.home-tools')).toHaveCount(0)
 })
 test('chooses mechanics inside the workbench before creating a blank scene', async ({ page }) => {
   await page.goto('/')
-  await page.getByRole('link', { name: '创建实验', exact: true }).click()
+  await page.getByRole('link', { name: '开始实验', exact: true }).click()
 
   await expect(page.getByRole('heading',{name:'选择实验方向'})).toBeVisible()
   await page.getByRole('link',{name:'力学',exact:true}).click()
@@ -75,9 +75,9 @@ for (const viewport of [
     }))
     expect(dimensions.width).toBeLessThanOrEqual(dimensions.viewportWidth)
     expect(dimensions.contentWidth).toBe(dimensions.viewportWidth)
-    expect(dimensions.height).toBeCloseTo(dimensions.viewportHeight,0)
-    await expect(page.getByRole('heading',{name:'我的项目'})).toBeVisible()
-    await expect(page.getByRole('link', { name: '创建实验', exact: true })).toBeInViewport()
+    expect(dimensions.height).toBeGreaterThanOrEqual(dimensions.viewportHeight)
+    await expect(page.getByRole('heading',{name:'继续最近的项目'})).toBeVisible()
+    await expect(page.getByRole('link', { name: '开始实验', exact: true })).toBeInViewport()
     await expect(page.locator('.launch-brand')).toBeVisible()
   })
 }

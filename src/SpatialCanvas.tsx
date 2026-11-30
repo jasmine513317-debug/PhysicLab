@@ -46,6 +46,12 @@ function panSpatialCamera(camera:SpatialCamera,x:number,y:number,width:number,he
   return {...camera,focus:add(camera.focus,add(multiply(axis,-x*scale),multiply(up,y*scale)))}
 }
 
+function zoomSpatialAt(camera:SpatialCamera,factor:number,x:number,y:number,width:number,height:number) {
+  const zoomed=zoomSpatialCamera(camera,factor)
+  const ratio=1-zoomed.distance/camera.distance
+  return panSpatialCamera(zoomed,-x*ratio*camera.distance/zoomed.distance,-y*ratio*camera.distance/zoomed.distance,width,height)
+}
+
 export function moveFirstPerson(camera:SpatialCamera,key:string):SpatialCamera {
   const {axis}=viewAxes(camera)
   const forward:Vec3=[-Math.sin(camera.yaw),0,-Math.cos(camera.yaw)]
@@ -97,6 +103,8 @@ export function SpatialCanvas({engine,camera,setCamera,cameraDrag,selected,selec
   const fingers=useRef(new Map<number,[number,number]>())
   const pinch=useRef<{distance:number;center:[number,number];camera:SpatialCamera}|undefined>(undefined)
   const [size,resize]=useState({width:0,height:0})
+  const wheelView=useRef({camera,setCamera})
+  wheelView.current={camera,setCamera}
   const target=engine.bodies.find(body=>body.id===selected)
   const forceUnits=celestial?camera.distance/(6*Math.max(1,length(target?.force??[0,0,0]),(target?.mass??1)*.001)):.15
   const velocityUnits=camera.distance/(6*Math.max(1,length(target?.velocity??[0,0,0])))
@@ -111,7 +119,17 @@ export function SpatialCanvas({engine,camera,setCamera,cameraDrag,selected,selec
     const el=canvas.current!
     const observer=new ResizeObserver(([entry])=>resize({width:entry.contentRect.width,height:entry.contentRect.height}))
     observer.observe(el)
-    return ()=>observer.disconnect()
+    function wheel(event:WheelEvent) {
+      event.preventDefault()
+      if(pinch.current)return
+      const {camera,setCamera}=wheelView.current
+      const rect=el.getBoundingClientRect()
+      const delta=event.deltaY*(event.deltaMode===1?16:event.deltaMode===2?120:1)
+      const factor=Math.exp(Math.max(-240,Math.min(240,delta))*.003)
+      setCamera(zoomSpatialAt(camera,factor,event.clientX-rect.left-rect.width/2,event.clientY-rect.top-rect.height/2,rect.width,rect.height))
+    }
+    el.addEventListener('wheel',wheel,{passive:false})
+    return ()=>{observer.disconnect();el.removeEventListener('wheel',wheel)}
   },[])
   useEffect(()=>{
     const el=canvas.current!,ctx=el.getContext('2d')
@@ -470,7 +488,8 @@ export function SpatialCanvas({engine,camera,setCamera,cameraDrag,selected,selec
         const [a,b]=fingers.current.values()
         const distance=Math.max(5,Math.hypot(a[0]-b[0],a[1]-b[1]))
         const dx=(a[0]+b[0])/2-start.center[0],dy=(a[1]+b[1])/2-start.center[1]
-        const zoomed=zoomSpatialCamera(start.camera,start.distance/distance)
+        const rect=event.currentTarget.getBoundingClientRect()
+        const zoomed=zoomSpatialAt(start.camera,start.distance/distance,start.center[0]-rect.left-size.width/2,start.center[1]-rect.top-size.height/2,size.width,size.height)
         setCamera(panSpatialCamera(zoomed,dx,dy,size.width,size.height),Math.hypot(dx,dy)>2)
         return
       }
@@ -526,7 +545,6 @@ export function SpatialCanvas({engine,camera,setCamera,cameraDrag,selected,selec
   return <canvas ref={canvas} className="spatial-canvas" aria-label="三维实验画布" tabIndex={0}
     onContextMenu={event=>event.preventDefault()}
     onDoubleClick={()=>{if(selected)focusBody?.(selected)}}
-    onWheel={event=>setCamera(zoomSpatialCamera(camera,Math.exp(event.deltaY*.001)))}
     onPointerDown={event=>{
       if(!drawing&&event.pointerType==='touch') {
         fingers.current.set(event.pointerId,[event.clientX,event.clientY])

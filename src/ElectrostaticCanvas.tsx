@@ -1,7 +1,8 @@
 import { useLayoutEffect, useRef, type PointerEvent } from 'react'
 import { screenPoint, worldPoint, type View } from './coordinates'
 import { contourCell, electricFieldLines, sampleElectricField, type ElectrostaticExperiment } from './electrostatics'
-import type { Point } from './model'
+import { maxPlanarScale,type Camera,type Point } from './model'
+import { useCanvasZoom } from './canvasZoom'
 
 export type ElectricTool = 'select'|'positive'|'negative'|'probe'|'pan'
 
@@ -139,18 +140,26 @@ interface Props {
   probe:(point:Point)=>void
   moveCharge:(id:string,point:Point)=>void
   moveCamera:(point:Point)=>void
+  setCamera:(camera:Camera)=>void
   axisOrigin:Point
   moveOrigin?:(point:Point)=>void
   showMotion:boolean
 }
 
-export function ElectrostaticCanvas({scene,selected,tool,select,add,probe,moveCharge,moveCamera,axisOrigin,moveOrigin,showMotion}:Props) {
+export function ElectrostaticCanvas({scene,selected,tool,select,add,probe,moveCharge,moveCamera,setCamera,axisOrigin,moveOrigin,showMotion}:Props) {
   const canvas=useRef<HTMLCanvasElement>(null)
   const latest=useRef({scene,selected,axisOrigin,showMotion})
   const motion=useRef(new Map<string,Point[]>())
   const noMotion=useRef(new Map<string,Point[]>())
   const frame=useRef(0)
-  const drag=useRef<{pointer:number;start:Point;origin:Point;scale:number;charge?:string;axis?:boolean;clickProbe?:Point;moved?:boolean}|null>(null)
+  const drag=useRef<{pointer:number;start:Point;origin:Point;scale:number;charge?:string;axis?:boolean;tap?:()=>void;moved?:boolean}|null>(null)
+  useCanvasZoom(canvas,()=>scene.camera,(camera,anchor,next,factor)=>{
+    const box=canvas.current!.getBoundingClientRect(),fit=Math.min(1,box.width/670)
+    const scale=Math.max(5,Math.min(maxPlanarScale,camera.scale*factor))
+    const before=worldPoint({x:anchor.x-box.left,y:anchor.y-box.top},{...camera,scale:camera.scale*fit},box)
+    const after=worldPoint({x:next.x-box.left,y:next.y-box.top},{...camera,scale:scale*fit},box)
+    setCamera({scale,x:camera.x+before.x-after.x,y:camera.y+before.y-after.y})
+  },()=>{drag.current=null})
   function schedulePaint() {
     if(frame.current)return
     frame.current=requestAnimationFrame(()=>{
@@ -200,15 +209,21 @@ export function ElectrostaticCanvas({scene,selected,tool,select,add,probe,moveCh
       event.currentTarget.setPointerCapture(event.pointerId)
       return
     }
-    if(!pan&&(tool==='positive'||tool==='negative')) {add(tool==='positive'?1:-1,world);return}
-    if(!pan&&tool==='probe') {probe(world);return}
+    if(!pan&&(tool==='positive'||tool==='negative'||tool==='probe')) {
+      const tap=()=>tool==='probe'?probe(world):add(tool==='positive'?1:-1,world)
+      if(event.pointerType==='touch') {
+        drag.current={pointer:event.pointerId,start:pixel,origin:camera,scale:camera.scale,tap}
+        event.currentTarget.setPointerCapture(event.pointerId)
+      } else tap()
+      return
+    }
     const charge=!pan&&tool==='select'?[...scene.charges].reverse().find(candidate=>{
       const point=screenPoint(candidate.position,camera,view)
       return Math.hypot(point.x-pixel.x,point.y-pixel.y)<=17
     }):undefined
     if(charge)select(charge.id)
     drag.current={pointer:event.pointerId,start:pixel,origin:charge?.position??camera,scale:camera.scale,charge:charge?.id,
-      clickProbe:!pan&&!charge&&tool==='select'?world:undefined}
+      tap:!pan&&!charge&&tool==='select'?()=>probe(world):undefined}
     event.currentTarget.setPointerCapture(event.pointerId)
   }
   function move(event:PointerEvent<HTMLCanvasElement>) {
@@ -226,7 +241,7 @@ export function ElectrostaticCanvas({scene,selected,tool,select,add,probe,moveCh
     const active=drag.current
     if(active?.pointer!==event.pointerId)return
     drag.current=null
-    if(event.type==='pointerup'&&!active.moved&&active.clickProbe)probe(active.clickProbe)
+    if(event.type==='pointerup'&&!active.moved)active.tap?.()
   }
   return <canvas ref={canvas} className={'electric-canvas'+(tool==='pan'?' electric-pan':'')} tabIndex={0} aria-label="电场画布"
     onPointerDown={down} onPointerMove={move} onPointerUp={end} onLostPointerCapture={end} onPointerCancel={end}/>
