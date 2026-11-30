@@ -78,7 +78,7 @@ export const bodySchema = z.object({
   .refine(b => b.geometry.kind!=='freeform' || b.type!=='dynamic' || !freeformError(b.geometry.vertices,b.geometry.closed,true), '动态物块必须使用无自相交的封闭曲线。')
 export const springSchema = z.object({
   id, a: id, b: id, anchorA: pointSchema, anchorB: pointSchema,
-  stiffness: z.number().min(0.01).max(100000), damping: z.number().min(0).max(5), restLength: positive,
+  stiffness: z.number().min(0.01).max(100000), damping: z.number().min(0).max(5), restLength: z.number().min(0.001).max(30000),
   connection:z.enum(['rope','rod']).optional(),
   group:id.optional(),
   role:z.literal('constraint').optional(),
@@ -97,6 +97,7 @@ const worldBoundsSchema=z.object({minX:finite,maxX:finite,minY:finite,maxY:finit
 export const environmentSchema = z.object({
   gravity: z.number().min(0).max(100), speed: z.number().min(0.1).max(4),
   gravityAngle:z.number().min(-360).max(360).optional(), linearDrag:z.number().min(0).max(20).optional(),
+  objectSnapping:z.boolean().optional(),
   boundaries: z.boolean(), worldBounds:worldBoundsSchema.optional(),
   collisions: z.boolean(), timeStep: z.literal(FIXED_TIME_STEP),
 })
@@ -178,7 +179,7 @@ export function emptyExperiment(): Experiment {
   return {
     id: crypto.randomUUID(), version:1, title:'未命名实验', description:'', notes:'',
     kind:'custom', createdAt:now, updatedAt:now, bodies:[], joints:[],
-    environment:{gravity:9.81, speed:1, boundaries:false, collisions:true, timeStep:FIXED_TIME_STEP},
+    environment:{gravity:9.81, speed:1, boundaries:false, collisions:true, objectSnapping:true, timeStep:FIXED_TIME_STEP},
     camera:{x:0,y:2.2,scale:80}, coordinates:{...defaultCoordinates,origin:{...defaultCoordinates.origin}},
   }
 }

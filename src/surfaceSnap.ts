@@ -2,6 +2,7 @@ import { rotate } from './coordinates'
 import type { BodyConfig, Point } from './model'
 
 export type SurfaceSnap = {
+  kind: 'surface'|'object'
   bodyId: string
   surfaceName: string
   side: 'above' | 'below'
@@ -127,7 +128,7 @@ export function findSurfaceSnap(body: BodyConfig, position: Point, bodies: reado
       const offset = rotate({x, y}, surfaceAngle)
       return {x:origin.x + offset.x, y:origin.y + offset.y}
     }
-    const snap:SurfaceSnap = {bodyId:body.id, surfaceName:surface.name, side:below?'below':'above', position:toWorld(relative.x,targetY),
+    const snap:SurfaceSnap = {kind:'surface',bodyId:body.id, surfaceName:surface.name, side:below?'below':'above', position:toWorld(relative.x,targetY),
       angle, contact:[toWorld(edge.left,face),toWorld(edge.right,face)]}
     candidates.push({snap,overlaps,distance})
   }

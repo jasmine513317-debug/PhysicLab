@@ -48,6 +48,43 @@ export function springGeometry(a:BodyConfig,b:BodyConfig,spring:Spring) {
   return {length, direction:length>1e-8?{x:dx/length,y:dy/length}:{x:1,y:0}}
 }
 
+export function setConnectionPose(a:BodyConfig,b:BodyConfig,spring:Spring,length:number,angle:number):BodyConfig|undefined {
+  if(!Number.isFinite(length)||length<.001||!Number.isFinite(angle))return
+  const start=anchorWorld(a,spring.anchorA),end=anchorWorld(b,spring.anchorB)
+  const direction={x:Math.cos(angle),y:Math.sin(angle)}
+  if(b.type==='dynamic') {
+    const target={x:start.x+direction.x*length,y:start.y+direction.y*length}
+    const offset=rotate(spring.anchorB,b.angle)
+    return {...b,position:{x:target.x-offset.x,y:target.y-offset.y}}
+  }
+  if(a.type==='dynamic') {
+    const target={x:end.x-direction.x*length,y:end.y-direction.y*length}
+    const offset=rotate(spring.anchorA,a.angle)
+    return {...a,position:{x:target.x-offset.x,y:target.y-offset.y}}
+  }
+}
+
+export function setConnectionChainPose(bodies:BodyConfig[],joints:Spring[],length:number,angle:number):BodyConfig[]|undefined {
+  const first=joints[0],last=joints.at(-1)
+  if(!first||!last)return
+  const a=bodies.find(body=>body.id===first.a),b=bodies.find(body=>body.id===last.b)
+  if(!a||!b)return
+  const moved=setConnectionPose(a,b,{...first,b:last.b,anchorB:last.anchorB},length,angle)
+  if(!moved)return
+  const next=bodies.map(body=>body.id===moved.id?moved:body)
+  const start=anchorWorld(next.find(body=>body.id===first.a)!,first.anchorA)
+  const end=anchorWorld(next.find(body=>body.id===last.b)!,last.anchorB)
+  const count=joints.length
+  for(let i=1;i<count;i++) {
+    const id=joints[i-1].b
+    const node=next.find(body=>body.id===id)
+    if(!node||id===last.b)continue
+    const t=i/count
+    node.position={x:start.x+(end.x-start.x)*t,y:start.y+(end.y-start.y)*t}
+  }
+  return next
+}
+
 export function setInitialExtension(a:BodyConfig,b:BodyConfig,spring:Spring,extension:number):BodyConfig {
   const {length,direction}=springGeometry(a,b,spring)
   const moveB=b.type==='dynamic'

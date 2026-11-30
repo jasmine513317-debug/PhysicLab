@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { Box, Circle, Globe2, Hexagon, Layers3, PenLine, SlidersHorizontal, Spline, Waves, X } from 'lucide-react'
 import { area, DEFAULT_WORLD_BOUNDS, GRAVITY_PRESETS, type BodyConfig, type Experiment, type Point, type Spring } from './model'
 import { displayPoint, polarComponents, polarPosition } from './coordinates'
-import { connectionAssembly,connectionGroupName,connectionName,setInitialExtension, springGeometry } from './springs'
+import { connectionAssembly,connectionGroupName,connectionName,setConnectionChainPose,setConnectionPose,setInitialExtension,springGeometry } from './springs'
 import { formatNumber } from './numberFormat'
 import { withObjectRole, type EditableRole } from './objectRole'
 
@@ -54,7 +54,7 @@ function Readout({label,value,unit}:{label:string;value:string;unit?:string}) {
   return <div className="field"><span className="readout-label">{label}</span><div className="numeric"><output aria-label={label}>{value}</output>{unit&&<span aria-hidden="true">{unit}</span>}</div></div>
 }
 type Props = {
-  scene:Experiment; selected:string; select:(id:string)=>void; change:(patch:Partial<Experiment>)=>boolean
+  scene:Experiment; selected:string; select:(id:string)=>void; change:(patch:Partial<Experiment>,freePlacement?:boolean)=>boolean
   applyAngle:(id:string,angle:number)=>boolean
   livePosition?:Point;liveVelocity?:Point
   initialTab?:'object'|'world'
@@ -75,6 +75,11 @@ export function Inspector({scene,selected,select,change,applyAngle,livePosition,
   const bounds=env.worldBounds??DEFAULT_WORLD_BOUNDS
   const springA=j&&scene.bodies.find(body=>body.id===j.a)
   const springB=j&&scene.bodies.find(body=>body.id===j.b)
+  const assemblyStart=assembly&&scene.bodies.find(body=>body.id===assembly.joints[0].a)
+  const assemblyEnd=assembly&&scene.bodies.find(body=>body.id===assembly.joints.at(-1)!.b)
+  const ropeAssembly=Boolean(assembly?.joints.every(joint=>joint.connection==='rope'))
+  const assemblyGeometry=assembly&&assemblyStart&&assemblyEnd?springGeometry(assemblyStart,assemblyEnd,
+    {...assembly.joints[0],b:assembly.joints.at(-1)!.b,anchorB:assembly.joints.at(-1)!.anchorB}):undefined
   const patch=(x:Partial<BodyConfig>)=>change({bodies:scene.bodies.map(body=>body.id===selected?{...body,...x}:body)})
   const assignRole=(role:EditableRole)=>{
     const target=scene.bodies.find(body=>body.id===selected)
@@ -121,6 +126,7 @@ export function Inspector({scene,selected,select,change,applyAngle,livePosition,
             ['minX','左边界 X'],['maxX','右边界 X'],['minY','下边界 Y'],['maxY','上边界 Y'],
           ] as const).map(([key,label])=><NumberField key={key} label={label} unit="m" min={-10000} max={10000} value={bounds[key]} onCommit={n=>world({worldBounds:{...bounds,[key]:n}})}/>)}
           <label className="switch-row">启用碰撞<input type="checkbox" checked={env.collisions} onChange={e=>world({collisions:e.target.checked})}/></label>
+          <label className="switch-row">物体靠近时自动贴合<input type="checkbox" checked={env.objectSnapping!==false} onChange={e=>world({objectSnapping:e.target.checked})}/></label>
           <NumberField label="默认比例" unit="px/m" min={5} max={400} value={scene.camera.scale} onCommit={scale=>change({camera:{...scene.camera,scale}})}/>
           <button className="button compact" onClick={()=>world({gravity:9.81,gravityAngle:undefined,linearDrag:undefined,
             speed:1,boundaries:false,collisions:true,worldBounds:undefined})}>恢复默认环境</button>
@@ -182,9 +188,10 @@ export function Inspector({scene,selected,select,change,applyAngle,livePosition,
           </div>
           {b.type==='dynamic'&&<div className="prop-group">
             <h3>初始运动</h3>
-            <Readout label="初始速度 X" unit="m/s" value={b.velocity.x.toFixed(3)}/>
-            <Readout label="初始速度 Y" unit="m/s" value={b.velocity.y.toFixed(3)}/>
-            <p className="muted">在选择工具中启用「拖动矢量」，拖动速度箭头末端。</p>
+            <NumberField label="初始速度 X" unit="m/s" min={-10000} max={10000} value={b.velocity.x}
+              onCommit={x=>patch({velocity:{...b.velocity,x}})}/>
+            <NumberField label="初始速度 Y" unit="m/s" min={-10000} max={10000} value={b.velocity.y}
+              onCommit={y=>patch({velocity:{...b.velocity,y}})}/>
           </div>}
           <div className="prop-group">
             <h3>几何参数</h3>
@@ -212,9 +219,21 @@ export function Inspector({scene,selected,select,change,applyAngle,livePosition,
         </div>}
         {assembly&&<div className="prop-group">
           <h3>{connectionGroupName(assembly.joints[0])}</h3>
-          <NumberField label="总原长" unit="m" min={.02*assembly.joints.length} max={1000}
-            value={assembly.length} onCommit={length=>change({joints:scene.joints.map(joint=>joint.group===selected
-              ?{...joint,restLength:joint.restLength*length/assembly.length}:joint)})}/>
+          <NumberField label={ropeAssembly?'总绳长':'总原长'} unit="m" min={.001*assembly.joints.length} max={30000}
+            value={assembly.length} onCommit={length=>{
+              if(!ropeAssembly)return change({joints:scene.joints.map(joint=>joint.group===selected
+                ?{...joint,restLength:joint.restLength*length/assembly.length}:joint)})
+              const angle=assemblyGeometry?Math.atan2(assemblyGeometry.direction.y,assemblyGeometry.direction.x):0
+              const bodies=setConnectionChainPose(scene.bodies,assembly.joints,length,angle)
+              return bodies?change({bodies,joints:scene.joints.map(joint=>joint.group===selected
+                ?{...joint,restLength:length/assembly.joints.length}:joint)},true):false
+            }}/>
+          {ropeAssembly&&assemblyGeometry&&<NumberField label="方向角（+X 逆时针）" unit="°" min={-3600} max={3600}
+            value={Math.atan2(assemblyGeometry.direction.y,assemblyGeometry.direction.x)*180/Math.PI}
+            onCommit={degrees=>{
+              const bodies=setConnectionChainPose(scene.bodies,assembly.joints,assembly.length,degrees*Math.PI/180)
+              return bodies?change({bodies},true):false
+            }}/>}
           {assembly.nodes.length>0&&<NumberField label="总质量" unit="kg" min={.001*assembly.nodes.length} max={100000}
             value={assembly.mass} onCommit={mass=>change({bodies:scene.bodies.map(body=>assembly.nodes.includes(body)
               ?{...body,mass:body.mass*mass/assembly.mass}:body)})}/>}
@@ -230,7 +249,23 @@ export function Inspector({scene,selected,select,change,applyAngle,livePosition,
               <NumberField label="刚度" unit="N/m" min={0.01} max={100000} value={j.stiffness} onCommit={stiffness=>spring({stiffness})}/>
               <NumberField label="阻尼比" min={0} max={5} value={j.damping} onCommit={damping=>spring({damping})}/>
             </>}
-            <NumberField label={j.connection==='rope'?'最大长度':j.connection==='rod'?'杆长':'原长'} unit="m" min={0.02} max={1000} value={j.restLength} onCommit={restLength=>spring({restLength})}/>
+            {j.connection==='rope'&&springA&&springB?<>
+              <NumberField label="绳长" unit="m" min={0.001} max={30000} value={j.restLength} onCommit={restLength=>{
+                const geometry=springGeometry(springA,springB,j)
+                const angle=Math.atan2(geometry.direction.y,geometry.direction.x)
+                const moved=setConnectionPose(springA,springB,j,restLength,angle)
+                return moved?change({bodies:scene.bodies.map(body=>body.id===moved.id?moved:body),
+                  joints:scene.joints.map(joint=>joint.id===j.id?{...joint,restLength}:joint)},true):false
+              }}/>
+              {(()=>{
+                const geometry=springGeometry(springA,springB,j)
+                return <NumberField label="方向角（+X 逆时针）" unit="°" min={-3600} max={3600}
+                  value={Math.atan2(geometry.direction.y,geometry.direction.x)*180/Math.PI} onCommit={degrees=>{
+                    const moved=setConnectionPose(springA,springB,j,geometry.length,degrees*Math.PI/180)
+                    return moved?change({bodies:scene.bodies.map(body=>body.id===moved.id?moved:body)},true):false
+                  }}/>
+              })()}
+            </>:<NumberField label={j.connection==='rod'?'杆长':'原长'} unit="m" min={0.001} max={30000} value={j.restLength} onCommit={restLength=>spring({restLength})}/>}
             {!j.connection&&springA&&springB&&<NumberField label="初始位移" unit="m" min={0.005-j.restLength} max={1000} value={springGeometry(springA,springB,j).length-j.restLength} onCommit={extension=>{
               const moved=setInitialExtension(springA,springB,j,extension)
               return change({bodies:scene.bodies.map(body=>body.id===moved.id?moved:body)})

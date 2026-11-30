@@ -434,7 +434,7 @@ export function Lab({initial,initiallySaved,active,spaceAstronomy=false,spaceEle
       <p>连接工具箱支持两个物体间的连接。先点一个物体，再点空白，可创建固定端或轻小物体。有质量连接由多个有质量的节点近似。按 <kbd>Delete</kbd> 删除选中目标。</p>
       <p>播放快捷键：<kbd>P</kbd> 运行或暂停，<kbd>.</kbd> 单步推进 1/60 s，<kbd>Shift</kbd>+<kbd>R</kbd> 重置模拟。焦点在输入框或按钮上时，快捷键不生效。空格仍用于按住拖动平移画布。</p>
       <p>环境设置中的重力预设可一键切换到地球、月球、火星或失重，用于比较同一场景在不同重力下的运动。修改重力会回到初始状态重新模拟。</p>
-      <p>物块与地面或斜面重叠时，会贴到物块中心所在一侧的表面。拖动时可看绿色接触线，按住 <kbd>Alt</kbd> 可自由摆放。</p>
+      <p>物块靠近地面或其他物体时可自动贴合；在环境参数中可以关闭物体间贴合。拖动时查看绿色接触标记，按住 <kbd>Alt</kbd> 可自由摆放。</p>
       <p>接触力按求解器上一物理步的接触冲量除以步长估算。斜抛理论轨迹采用恒定重力、忽略空气阻力。</p>
     </section>}
     {error&&<div className="lab-message error-banner" role="alert">{error}<button className="icon" aria-label="关闭错误提示" title="关闭错误提示" onClick={()=>setError('')}><X size={15}/></button></div>}

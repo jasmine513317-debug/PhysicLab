@@ -12,6 +12,7 @@ import { INK_COLORS } from './ink'
 import { eraseBodies, type EraserMode, type EraseResult } from './eraser'
 import { INK_WIDTHS, MAX_CUSTOM_INKS, type EraserSize, type InkPrefs } from './inkPrefs'
 import { findSurfaceSnap, type SurfaceSnap } from './surfaceSnap'
+import { findObjectSnap } from './objectSnap'
 import { resizeBody, resizeCursor, resizeHandleAt } from './resizeBody'
 import { pointerBearing, rotationGuide, turnBetween } from './rotationHandle'
 import type { PhysicalInput } from './interventions'
@@ -313,7 +314,7 @@ export function Viewport(props:ViewportProps) {
         ctx!.setTransform(dpr,0,0,dpr,0,0)
         const tracked=stage.originTarget&&!replay?physics.bodies.get(stage.originTarget):undefined
         const coordinates=originPreview??(tracked?{...scene.coordinates,origin:tracked.getPosition()}:scene.coordinates)
-        drawScene(ctx!,view,camera,{...scene,coordinates},display,{physics:replay?undefined:physics,selected,selection:replay?undefined:stage.selection,overlay,trailSince,baseline,replay,move,snap:d?.snap,editing:stage.editing,edit,rotating:d?.type==='rotate'&&d.moved,highlight,dash:animate?-(now*.034)%14:0,hidden:erasePreview?.hidden,erase:eraserView,inkPreview:stage.inkPreview,forcePreview:stage.forcePreview})
+        drawScene(ctx!,view,camera,{...scene,coordinates},display,{physics:replay?undefined:physics,selected,selection:replay?undefined:stage.selection,overlay,trailSince,baseline,replay,move,snap:d?.snap,editing:stage.editing,edit,rotating:Boolean(d?.type==='rotate'&&d.moved||turning),highlight,dash:animate?-(now*.034)%14:0,hidden:erasePreview?.hidden,erase:eraserView,inkPreview:stage.inkPreview,forcePreview:stage.forcePreview})
       } catch {
         if(!failed) latest.current.report('无法绘制当前场景。请重置视图或重新加载实验。')
         failed=true
@@ -418,21 +419,29 @@ export function Viewport(props:ViewportProps) {
   function snapAt(d:Drag, point:Point, bypass:boolean) {
     const {scene,camera}=latest.current
     if(bypass||!d.body)return
+    const liveBodies=scene.bodies.map(body=>{
+      const live=latest.current.physics.bodies.get(body.id)
+      return live?{...body,position:live.getPosition(),angle:live.getAngle()}:body
+    })
     const edit=transformBody(d,point)
     if(edit) {
-      return findSurfaceSnap(edit.body,edit.body.position,scene.bodies,camera.scale,{overlapOnly:true,keepAngle:true,previousPosition:d.body.position})
+      return findSurfaceSnap(edit.body,edit.body.position,scene.bodies,camera.scale,{overlapOnly:true,keepAngle:true,previousPosition:d.body.position})??
+        (scene.environment.objectSnapping===false?undefined:findObjectSnap(edit.body,edit.body.position,liveBodies,camera.scale))
     }
     if(d.type!=='select')return
     const start=d.positions.get(d.body.id)
-    if(start)return findSurfaceSnap(d.body,translatedPosition(d,point,start),scene.bodies,camera.scale,
-      {previousPosition:start,overlapOnly:scene.kind!=='custom'})
+    if(start) {
+      const position=translatedPosition(d,point,start)
+      return findSurfaceSnap(d.body,position,scene.bodies,camera.scale,{previousPosition:start,overlapOnly:scene.kind!=='custom'})??
+        (scene.environment.objectSnapping===false?undefined:findObjectSnap(d.body,position,liveBodies,camera.scale))
+    }
   }
   function updateSnap(point:Point,bypass:boolean) {
     const d=drag.current
     if(!d?.body||!d.moved)return
     const snap=snapAt(d,point,bypass)
     drag.current={...d,snap}
-    setSnapLabel(snap?snap.surfaceName+(snap.side==='above'?'上表面':'下表面'):undefined)
+    setSnapLabel(snap?snap.kind==='object'?'与 '+snap.surfaceName+' 贴合':snap.surfaceName+(snap.side==='above'?'上表面':'下表面'):undefined)
   }
   function targetById(id:string):Target|undefined {
     const config=scene.bodies.find(b=>b.id===id)
