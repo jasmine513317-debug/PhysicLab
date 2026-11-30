@@ -164,7 +164,7 @@ export function Tools({tool,setTool,display,toggle,locked=false,ink,setInk,addPr
 }
 
 type ResizeHandle = NonNullable<ReturnType<typeof resizeHandleAt>>
-type Drag = {pointer:number;from:Point;pixel:Point;now:Point;camera:Camera;type:Tool|'pan'|'resize'|'rotate'|'erase'|'origin'|'force';positions:Map<string,Point>;moved?:boolean;body?:BodyConfig;snap?:SurfaceSnap;handle?:ResizeHandle;rotation?:{angle:number;bearing:number};erase?:EraseResult;force?:{id:string;value:Point;scale:number}}
+type Drag = {pointer:number;from:Point;pixel:Point;now:Point;camera:Camera;type:Tool|'pan'|'resize'|'rotate'|'erase'|'origin'|'force';positions:Map<string,Point>;moved?:boolean;body?:BodyConfig;target?:Target;snap?:SurfaceSnap;handle?:ResizeHandle;rotation?:{angle:number;bearing:number};erase?:EraseResult;force?:{id:string;value:Point;scale:number}}
 type Target = {id:string;name:string;at:Point;body?:BodyConfig;joint?:Spring}
 type TargetMenu = {target:Target;pixel:Point}
 const interaction: Record<Tool,string> = {
@@ -229,6 +229,7 @@ export function Viewport(props:ViewportProps) {
   const [targetMenu,setTargetMenu]=useState<TargetMenu|null>(null)
   const [snapLabel,setSnapLabel]=useState<string>()
   const [ropeAngle,setRopeAngle]=useState<number>()
+  const [ropeConnectCandidate,setRopeConnectCandidate]=useState<{bodyId:string;endpointId:string}|undefined>()
   const [editingId,setEditingId]=useState('')
   const editing=tool==='select' && selected===editingId && !props.running && !props.replay ? editingId : ''
   const [cursor,setCursor]=useState('')
@@ -259,6 +260,7 @@ export function Viewport(props:ViewportProps) {
     setAnchor(null);setTargetMenu(null);setErasePreview(undefined);setOriginEditing(false);setOriginPreview(undefined)
     return clearTap
   },[tool,physics,isReplay,props.connectionTool])
+  useEffect(()=>setRopeConnectCandidate(undefined),[tool,isReplay])
   useEffect(()=>{
     if(props.running) {clearTap();cancelDrag();setEditingId('')}
   },[props.running])
@@ -478,6 +480,41 @@ export function Viewport(props:ViewportProps) {
     const {direction}=springGeometry(a,b,joint)
     setRopeAngle(Math.atan2(direction.x,-direction.y)*180/Math.PI)
   }
+  function findRopeConnectCandidate(d:Drag,point:Point) {
+    if(d.type!=='select'||!d.moved||!d.body||d.body.name==='轻小端点')return
+    const movingConfig=scene.bodies.find(body=>body.id===d.body!.id)
+    if(!movingConfig)return
+    const position=draggedPositions(d,point).get(movingConfig.id)
+    if(!position)return
+    const moving={...movingConfig,position,angle:d.body.angle}
+    for(const endpoint of scene.bodies.filter(body=>body.name==='轻小端点')) {
+      const links=scene.joints.filter(joint=>joint.connection==='rope'&&(joint.a===endpoint.id||joint.b===endpoint.id))
+      if(links.length!==1)continue
+      const otherId=links[0].a===endpoint.id?links[0].b:links[0].a
+      const other=scene.bodies.find(body=>body.id===otherId)
+      if(!other||(moving.type==='static'&&other.type==='static'))continue
+      const live=physics.bodies.get(endpoint.id)
+      const at=live?.getPosition()??endpoint.position
+      if(containsPoint(moving,at,.18))return {bodyId:moving.id,endpointId:endpoint.id}
+    }
+  }
+  function connectRopeEndpoint(candidate:NonNullable<typeof ropeConnectCandidate>) {
+    const endpoint=scene.bodies.find(body=>body.id===candidate.endpointId)
+    const moving=scene.bodies.find(body=>body.id===candidate.bodyId)
+    if(!endpoint||!moving)return
+    const endpointLinks=scene.joints.filter(joint=>joint.a===endpoint.id||joint.b===endpoint.id)
+    if(endpointLinks.length!==1||endpointLinks[0].connection!=='rope')return
+    const links=endpointLinks
+    const link=links[0],live=physics.bodies.get(endpoint.id)
+    const at=live?.getPosition()??endpoint.position
+    const anchorPoint=local(at,moving.position,moving.angle)
+    const joints=scene.joints.map(joint=>joint.id!==link.id?joint:joint.a===endpoint.id
+      ?{...joint,a:moving.id,anchorA:anchorPoint}:{...joint,b:moving.id,anchorB:anchorPoint})
+    if(change({bodies:scene.bodies.filter(body=>body.id!==endpoint.id),joints},true)) {
+      setRopeConnectCandidate(undefined)
+      select(link.group??link.id)
+    }
+  }
   function targetById(id:string):Target|undefined {
     const config=scene.bodies.find(b=>b.id===id)
     if(config) {
@@ -574,6 +611,7 @@ export function Viewport(props:ViewportProps) {
     e.preventDefault()
     e.currentTarget.focus()
     const {pixel,world}=points(e)
+    setRopeConnectCandidate(undefined)
     const forcedPan=e.button===1||e.shiftKey||space.current||isReplay
     const type=forcedPan?'pan':originEditing?'origin':drawPointer?'draw':erasePointer?'erase':tool
     const forceBody=type==='select'&&(display.editForce||display.editVelocity)&&physics.samples.has(selected)?physics.bodies.get(selected):undefined
@@ -665,7 +703,7 @@ export function Viewport(props:ViewportProps) {
     }
     drag.current={pointer:e.pointerId,from:world,now:world,pixel,camera,
       type:type==='select'&&!target?'pan':type,positions,
-      body:target?.body?{...target.body,angle:physics.bodies.get(target.id)?.getAngle()??target.body.angle}:undefined}
+      body:target?.body?{...target.body,angle:physics.bodies.get(target.id)?.getAngle()??target.body.angle}:undefined,target}
     e.currentTarget.setPointerCapture(e.pointerId)
     if(target&&e.pointerType==='touch') hold.current=setTimeout(()=>{
       drag.current=null
@@ -734,6 +772,7 @@ export function Viewport(props:ViewportProps) {
     if(d.type==='pan'&&d.moved) setCamera({...d.camera,x:d.camera.x-(pixel.x-d.pixel.x)/d.camera.scale,y:d.camera.y+(pixel.y-d.pixel.y)/d.camera.scale})
     if(d.type==='select'||d.type==='resize'||d.type==='rotate')updateSnap(world,e.altKey)
     updateRopeAngle(d,world)
+    setRopeConnectCandidate(findRopeConnectCandidate(d,world))
   }
   function add(config:BodyConfig,freePlacement=false) {
     if(!change({bodies:[...scene.bodies,config]},freePlacement))return false
@@ -835,7 +874,7 @@ export function Viewport(props:ViewportProps) {
       } else if(d.body) {
         tapBody(d.body.id,pixel)
         if(!props.running)setEditingId(d.body.id)
-      }
+      } else if(d.target?.joint)tapBody(d.target.id,pixel)
       else clearTap()
     }
   }
@@ -949,6 +988,7 @@ export function Viewport(props:ViewportProps) {
         ?'拖端点调开口 · 拖金色点调弯曲 · 拖外侧手柄旋转':'拖内部移动 · 拖边缘缩放 · 拖圆形手柄旋转'
       :'拖物体移动 · 单击变换 · 双击属性'}</span>}
     {snapLabel&&<div className="snap-hint" role="status"><Magnet size={14}/> 松手贴合 {snapLabel}</div>}
+    {ropeConnectCandidate&&<button type="button" className="rope-connect-hint" onPointerDown={e=>e.stopPropagation()} onClick={()=>connectRopeEndpoint(ropeConnectCandidate)}><Waves size={15}/>连接绳端</button>}
     {ropeAngle!==undefined&&<output className="rope-angle-hint" role="status" aria-label="绳子与竖直方向夹角">相对竖直向下 <strong>{ropeAngle.toFixed(1)}°</strong></output>}
     {scene.bodies.length===0&&tool==='select'&&<div className="canvas-empty"><Orbit size={25}/><strong>当前场景为空</strong><span>使用底部的绘制工具，在画布上勾勒场景。</span></div>}
   </section>
