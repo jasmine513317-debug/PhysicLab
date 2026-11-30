@@ -6,7 +6,7 @@ import { loadElectrostatic, saveElectrostatic } from './repository'
 import { downloadText } from './download'
 import { appUrl } from './routes'
 import { extendedTemplates, extensionUrl,particleTemplateUrl } from './extended-experiments'
-import type { Point } from './model'
+import { maxPlanarScale,type Point } from './model'
 import { formatNumber } from './numberFormat'
 import { ExperimentData } from './ExperimentData'
 import { DataDock } from './DataDock'
@@ -107,7 +107,7 @@ function ElectrostaticEditor({initial,initiallySaved,updateSavedAddress}:{initia
     setSelected('')
   }
   function moveProbe(probe:Point) {setScene(current=>({...current,probe:bounded(probe)}))}
-  function changeZoom(factor:number) {setScene(current=>({...current,camera:{...current.camera,scale:Math.max(5,Math.min(400,current.camera.scale*factor))}}))}
+  function changeZoom(factor:number) {setScene(current=>({...current,camera:{...current.camera,scale:Math.max(5,Math.min(maxPlanarScale,current.camera.scale*factor))}}))}
 
   async function save() {
     if(saving)return
@@ -172,6 +172,7 @@ function ElectrostaticEditor({initial,initiallySaved,updateSavedAddress}:{initia
         </div>
         <div className="electric-viewport stage-bezel">
           <ElectrostaticCanvas scene={scene} selected={selected} tool={tool} select={setSelected} add={add} probe={moveProbe} showMotion={showMotion}
+            setCamera={camera=>setScene(current=>({...current,camera:{...camera,...bounded(camera)}}))}
             axisOrigin={axisMode==='probe'?scene.probe:axisMode==='charge'?charge?.position??axisOrigin:axisOrigin} moveOrigin={dragAxis?setAxisOrigin:undefined}
             moveCharge={(id,point)=>changeCharge(id,{position:bounded(point)})}
             moveCamera={point=>setScene(current=>({...current,camera:{...current.camera,...bounded(point)}}))}/>

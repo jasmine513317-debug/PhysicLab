@@ -3,6 +3,7 @@ import { Minus, Plus, RotateCcw } from 'lucide-react'
 import { screenPoint, worldPoint, type View } from './coordinates'
 import { corner, fitStroke, moveNode, type CurveNode, type Mesh, type Vector3 } from './geometry'
 import type { Camera, Point } from './model'
+import { clampViewZoom,useCanvasZoom,zoomScreen } from './canvasZoom'
 
 function useCanvas(draw:(ctx:CanvasRenderingContext2D,view:View)=>void) {
   const ref=useRef<HTMLCanvasElement>(null)
@@ -108,6 +109,14 @@ export function CurveCanvas({paths,nodes,closed,selected,tool,dashed,select,edit
     const box=e.currentTarget.getBoundingClientRect()
     return {size:box,pixel:{x:e.clientX-box.left,y:e.clientY-box.top}}
   }
+  useCanvasZoom(ref,()=>view,(start,anchor,next,factor)=>{
+    const box=ref.current!.getBoundingClientRect()
+    const camera=curveCamera(box,start.center,start.width,start.zoom)
+    const at=worldPoint({x:anchor.x-box.left,y:anchor.y-box.top},camera,box)
+    const zoom=clampViewZoom(start.zoom*factor)
+    const after=worldPoint({x:next.x-box.left,y:next.y-box.top},curveCamera(box,start.center,start.width,zoom),box)
+    setView({...start,zoom,center:{x:start.center.x+at.x-after.x,y:start.center.y+at.y-after.y}})
+  },()=>{drag.current=null;setOverlay({})})
   function start(e:PointerEvent<HTMLCanvasElement>) {
     if(e.button!==0||drag.current)return
     e.currentTarget.focus({preventScroll:true})
@@ -172,8 +181,8 @@ export function CurveCanvas({paths,nodes,closed,selected,tool,dashed,select,edit
         setView(v=>({...v,center:{x:v.center.x+direction.x*v.width/v.zoom*.035,y:v.center.y-direction.y*v.width/v.zoom*.035}}))
       }}/>
     <div className="geometry-camera" role="group" aria-label="二维视图">
-      <button className="icon framed" aria-label="缩小视图" title="缩小视图" onClick={()=>setView(v=>({...v,zoom:Math.max(.1,v.zoom/1.3)}))}><Minus size={17}/></button>
-      <button className="icon framed" aria-label="放大视图" title="放大视图" onClick={()=>setView(v=>({...v,zoom:Math.min(30,v.zoom*1.3)}))}><Plus size={17}/></button>
+      <button className="icon framed" aria-label="缩小视图" title="缩小视图" onClick={()=>setView(v=>({...v,zoom:clampViewZoom(v.zoom/1.3)}))}><Minus size={17}/></button>
+      <button className="icon framed" aria-label="放大视图" title="放大视图" onClick={()=>setView(v=>({...v,zoom:clampViewZoom(v.zoom*1.3)}))}><Plus size={17}/></button>
       <button className="button compact" onClick={fit}>适应画布</button>
     </div>
   </>
@@ -221,6 +230,10 @@ export function SurfaceCanvas({mesh,grid,shade,normals,pan}:{mesh?:Mesh;grid:boo
       line(ctx,[a,b],'#f2c38b',1.2);dot(ctx,b,2,'#f2c38b')
     }
   })
+  useCanvasZoom(ref,()=>view,(start,anchor,next,factor)=>{
+    const box=ref.current!.getBoundingClientRect(),x=box.left+box.width/2,y=box.top+box.height/2
+    setView({...start,...zoomScreen(start,start,{x:anchor.x-x,y:anchor.y-y},{x:next.x-x,y:next.y-y},factor)})
+  },()=>{drag.current=null})
   return <>
     <canvas ref={ref} tabIndex={0} aria-label="三维曲面画布" className="geometry-canvas geometry-pan"
       onPointerDown={e=>{
@@ -243,8 +256,8 @@ export function SurfaceCanvas({mesh,grid,shade,normals,pan}:{mesh?:Mesh;grid:boo
           {...v,yaw:v.yaw+direction.x*.12,pitch:Math.max(-1.53,Math.min(1.53,v.pitch-direction.y*.12))})
       }}/>
     <div className="geometry-camera" role="group" aria-label="三维视图">
-      <button className="icon framed" aria-label="缩小曲面" title="缩小曲面" onClick={()=>setView(v=>({...v,zoom:Math.max(.2,v.zoom/1.3)}))}><Minus size={17}/></button>
-      <button className="icon framed" aria-label="放大曲面" title="放大曲面" onClick={()=>setView(v=>({...v,zoom:Math.min(6,v.zoom*1.3)}))}><Plus size={17}/></button>
+      <button className="icon framed" aria-label="缩小曲面" title="缩小曲面" onClick={()=>setView(v=>({...v,zoom:clampViewZoom(v.zoom/1.3)}))}><Minus size={17}/></button>
+      <button className="icon framed" aria-label="放大曲面" title="放大曲面" onClick={()=>setView(v=>({...v,zoom:clampViewZoom(v.zoom*1.3)}))}><Plus size={17}/></button>
       <button className="icon framed" aria-label="重置三维视图" title="重置三维视图" onClick={()=>setView(defaultView)}><RotateCcw size={17}/></button>
     </div>
   </>

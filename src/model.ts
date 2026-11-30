@@ -105,7 +105,8 @@ export function gravityVector(env:Experiment['environment']):Point {
   const angle=env.gravityAngle*Math.PI/180
   return {x:env.gravity*Math.cos(angle),y:env.gravity*Math.sin(angle)}
 }
-export const cameraSchema = z.object({ x: finite, y: finite, scale: z.number().min(5).max(400) })
+export const maxPlanarScale=100000
+export const cameraSchema = z.object({ x: finite, y: finite, scale: z.number().min(5).max(maxPlanarScale) })
 export const coordinatesSchema = z.object({
   mode: z.enum(['cartesian','polar','none']),
   origin: pointSchema,

@@ -1,4 +1,4 @@
-import type { Camera, Point } from './model'
+import { maxPlanarScale,type Camera,type Point } from './model'
 
 export type View = {width:number; height:number}
 export function screenPoint(p: Point, camera: Camera, view: View): Point {
@@ -35,7 +35,7 @@ export function polarComponents(position: Point, velocity: Point, origin: Point)
 }
 export function zoomAt(camera: Camera, view: View, p: Point, factor: number): Camera {
   const before = worldPoint(p,camera,view)
-  const next = {...camera, scale:Math.max(5,Math.min(400,camera.scale*factor))}
+  const next = {...camera, scale:Math.max(5,Math.min(maxPlanarScale,camera.scale*factor))}
   const after = worldPoint(p,next,view)
   return {...next,x:next.x+before.x-after.x,y:next.y+before.y-after.y}
 }

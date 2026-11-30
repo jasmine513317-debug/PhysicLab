@@ -4,6 +4,7 @@ import { barycentricPosition, referenceEllipse, TwoBodyOrbit } from './orbital-p
 import { MAX_ORBIT_AXIS_AU, MIN_ORBIT_AXIS_AU, orbitalPrimary, type AstronomyExperiment, type CelestialBody } from './astronomy'
 import { bodyAcceleration, systemCenter, orbitBodies, type AstronomySystem } from './astronomy-system'
 import type { Point } from './model'
+import { useCanvasZoom } from './canvasZoom'
 
 export type AstronomyViewMode='overview'|'follow'|'earth-moon'
 type Props={scene:AstronomyExperiment;orbit?:TwoBodyOrbit;selected:string;setSelected:(id:string)=>void;zoom:number;revision:number;liveBodies:CelestialBody[];system?:AstronomySystem;editBodies:(b:CelestialBody[])=>void;scaleOrbit:(factor:number)=>void;pause:()=>void;followBackground:boolean;running:boolean;active:boolean;fitRevision:number;viewMode:AstronomyViewMode}
@@ -205,6 +206,18 @@ export function OrbitCanvas(props:Props) {
   const followOffset=useRef<Point>({x:0,y:0})
   const followed=useRef<{id:string;position:Point}|undefined>(undefined)
   const lastView=useRef({zoom:props.zoom,fit:props.fitRevision,width:0,height:0})
+  useCanvasZoom(element,()=>camera.current,(start,a,n,f)=>{
+    if(!start)return
+    const box=element.current!.getBoundingClientRect()
+    const before=worldPoint({x:a.x-box.left,y:a.y-box.top},start,box)
+    const scale=Math.max(1e-8,Math.min(1e10,start.scale*f))
+    const after=worldPoint({x:n.x-box.left,y:n.y-box.top},{...start,scale},box)
+    const next={x:start.x+before.x-after.x,y:start.y+before.y-after.y,scale}
+    camera.current=next;target.current=next
+    const p=current.current,anchor=localAnchor(liveBodies(),p.selected,p.viewMode)
+    if(anchor)followOffset.current={x:next.x-anchor.position.x,y:next.y-anchor.position.y}
+    schedule()
+  },cancel)
 
   function liveBodies() {
     const p=current.current

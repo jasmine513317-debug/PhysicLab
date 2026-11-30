@@ -1,6 +1,7 @@
 import { useRef,useState,type PointerEvent } from 'react'
 import { baseView,circuitCamera,partMesh,partPoint,shadedColor,terminalPoint,type Vector } from './circuitGeometry'
 import { circuitLabels,pin,type Circuit,type CircuitPart } from './schoolBuilders'
+import { useCanvasZoom,svgZoomPoint,zoomScreen } from './canvasZoom'
 
 type Drag={id:number;x:number;y:number;mode:'orbit'|'pan'|'part';view:typeof baseView;part?:CircuitPart}
 type Props={model:Circuit;selected:string;first:string;select:(id:string)=>void;connect:(id:string)=>void;move:(id:string,position:Vector)=>void;lampOn:(id:string)=>boolean}
@@ -9,6 +10,13 @@ export function CircuitViewport({model,selected,first,select,connect,move,lampOn
   const [mode,setMode]=useState<'orbit'|'pan'>('orbit')
   const [preview,setPreview]=useState<{id:string;position:Vector}>()
   const drag=useRef<Drag|undefined>(undefined)
+  const svg=useRef<SVGSVGElement>(null)
+  function zoom(start:typeof baseView,anchor:{x:number;y:number},next:{x:number;y:number},factor:number) {
+    const result=zoomScreen(start,{x:400+start.panX,y:215+start.panY},anchor,next,factor)
+    setView({...start,zoom:result.zoom,panX:result.x-400,panY:result.y-215})
+  }
+  useCanvasZoom(svg,()=>view,(start,a,n,f)=>zoom(start,svgZoomPoint(svg.current!,a),svgZoomPoint(svg.current!,n),f),()=>{drag.current=undefined;setPreview(undefined)})
+  const center={x:400,y:215}
   const {project}=circuitCamera(view)
   const parts=model.parts.map(part=>preview?.id===part.id?{...part,x:preview.position[0],y:preview.position[1],z:preview.position[2]}:part)
   const terminals=parts.flatMap((part,index)=>([0,1] as const).map(end=>({
@@ -37,11 +45,11 @@ export function CircuitViewport({model,selected,first,select,connect,move,lampOn
     <div className="builder-tools circuit-tools" role="group" aria-label="三维视角">
       <button className="button compact" aria-pressed={mode==='orbit'} onClick={()=>setMode('orbit')}>旋转</button>
       <button className="button compact" aria-pressed={mode==='pan'} onClick={()=>setMode('pan')}>平移</button>
-      <button className="button compact" aria-label="放大视角" onClick={()=>setView({...view,zoom:Math.min(2.5,view.zoom*1.2)})}>＋</button>
-      <button className="button compact" aria-label="缩小视角" onClick={()=>setView({...view,zoom:Math.max(.45,view.zoom/1.2)})}>−</button>
+      <button className="button compact" aria-label="放大视角" onClick={()=>zoom(view,center,center,1.3)}>＋</button>
+      <button className="button compact" aria-label="缩小视角" onClick={()=>zoom(view,center,center,1/1.3)}>−</button>
       <button className="button compact" onClick={()=>setView(baseView)}>复位</button>
     </div>
-    <svg className="builder-diagram builder-circuit" viewBox="0 0 800 430" role="group" aria-label="三维电路和可接线端子"
+    <svg ref={svg} className="builder-diagram builder-circuit" viewBox="0 0 800 430" role="group" aria-label="三维电路和可接线端子"
       onPointerDown={e=>{
         if(e.button!==0||drag.current||!(e.target instanceof Element)||e.target.closest('[role=button]'))return
         const id=e.target.closest('[data-part]')?.getAttribute('data-part')

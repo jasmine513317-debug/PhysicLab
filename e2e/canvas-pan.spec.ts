@@ -54,6 +54,38 @@ for(const [route,name] of [
   await expect.poll(pixels).not.toBe(before)
 })
 
+test('zooms past the old limit and keeps the point under the mouse fixed',async({page})=>{
+  await page.goto('/lab?extension=pulley-builder')
+  const load=page.getByRole('slider',{name:'载荷位置'})
+  const marker=load.locator('circle').last()
+  const effort=page.getByRole('slider',{name:'配重位置'}).locator('circle').last()
+  await marker.scrollIntoViewIfNeeded()
+  const center=(circle:Locator)=>circle.evaluate(element=>{
+    const marker=element as SVGCircleElement
+    const point=new DOMPoint(marker.cx.baseVal.value,marker.cy.baseVal.value).matrixTransform(marker.getScreenCTM()!)
+    return {x:point.x,y:point.y}
+  })
+  const anchor=await center(marker),other=await center(effort)
+  const cursor={x:Math.round(anchor.x),y:Math.round(anchor.y)}
+  const before=Math.hypot(other.x-anchor.x,other.y-anchor.y)
+  const value=await load.getAttribute('aria-valuenow')
+  await page.mouse.move(cursor.x,cursor.y)
+  for(let i=1;i<=3;i++) {
+    await page.mouse.wheel(0,-220)
+    await expect.poll(async()=>{
+      const [a,b]=await Promise.all([center(marker),center(effort)])
+      return Math.hypot(a.x-b.x,a.y-b.y)/before
+    }).toBeCloseTo(Math.exp(.66*i),1)
+  }
+  const fixed=await center(marker)
+  const factor=Math.exp(.66*3)
+  expect(Math.hypot(
+    cursor.x+(anchor.x-cursor.x)*factor-fixed.x,
+    cursor.y+(anchor.y-cursor.y)*factor-fixed.y,
+  )).toBeLessThan(1)
+  await expect(load).toHaveAttribute('aria-valuenow',value!)
+})
+
 test.describe('single-finger canvas panning',()=>{
   test.use({hasTouch:true,viewport:{width:390,height:844}})
   test('moves the 3D scene without using a keyboard or tool switch',async({page})=>{
@@ -73,5 +105,29 @@ test.describe('single-finger canvas panning',()=>{
     } finally {await cdp.detach()}
     await expect.poll(pixels).not.toBe(before)
     await expect(page.getByLabel('三维模拟时间')).toHaveText('0.000 s')
+  })
+
+  test('pinches the apparatus without editing the load',async({page})=>{
+    await page.goto('/lab?extension=pulley-builder')
+    const load=page.getByRole('slider',{name:'载荷位置'})
+    const svg=load.locator('xpath=ancestor::*[local-name()="svg"]')
+    await svg.scrollIntoViewIfNeeded()
+    const xy=async(name:string)=>page.getByRole('slider',{name}).locator('circle').last().evaluate(el=>[
+      Number(el.getAttribute('cx')),Number(el.getAttribute('cy')),
+    ])
+    const separation=async()=>{
+      const [a,b]=await Promise.all([xy('载荷位置'),xy('配重位置')])
+      return Math.hypot(a[0]-b[0],a[1]-b[1])
+    }
+    const before=await separation(),value=await load.getAttribute('aria-valuenow')
+    const box=(await svg.boundingBox())!,x=Math.round(box.x+box.width*.5),y=Math.round(box.y+box.height*.5)
+    const cdp=await page.context().newCDPSession(page)
+    try {
+      await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:x-36,y,id:1},{x:x+36,y,id:2}]})
+      await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:x-80,y,id:1},{x:x+80,y,id:2}]})
+      await expect.poll(async()=>await separation()/before).toBeCloseTo(160/72,1)
+      await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]})
+    } finally {await cdp.detach()}
+    await expect(load).toHaveAttribute('aria-valuenow',value!)
   })
 })

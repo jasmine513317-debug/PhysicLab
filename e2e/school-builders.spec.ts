@@ -14,6 +14,7 @@ test('assembles, edits, saves and reopens a 3D circuit',async({page})=>{
   await terminal.selectOption({label:'元件 2 A'})
   await expect(resistor).toContainText('0.5 A')
   const view=page.getByRole('group',{name:'三维电路和可接线端子'})
+  await view.scrollIntoViewIfNeeded()
   const terminalA=view.getByRole('button',{name:'接线 元件 2 A'}).locator('circle').last()
   const terminalB=view.getByRole('button',{name:'接线 元件 2 B'}).locator('circle').last()
   const a=(await terminalA.boundingBox())!,b=(await terminalB.boundingBox())!

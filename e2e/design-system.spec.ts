@@ -37,8 +37,8 @@ test('uses shared visual tokens and control geometry', async ({ page }) => {
 
   const run = page.getByRole('button', { name: '运行', exact: true })
   const step = page.getByRole('button', { name: '单步运行' })
-  expect(await run.evaluate(element => getComputedStyle(element).height)).toBe('35px')
-  expect(await step.evaluate(element => getComputedStyle(element).height)).toBe('34px')
+  expect(await run.evaluate(element => getComputedStyle(element).height)).toBe(tokens[2][1])
+  expect(await step.evaluate(element => getComputedStyle(element).height)).toBe(tokens[3][1])
 })
 
 test('keeps disabled, tooltip and focus states consistent', async ({ page }) => {
@@ -176,7 +176,7 @@ for (const viewport of viewports) {
   test(`keeps workspaces and core controls accessible at ${viewport.width}×${viewport.height}`, async ({ page }) => {
     await page.setViewportSize(viewport)
     const routes = [
-      { path: '/', ready: page.getByRole('heading', { level: 1, name: '让想法，成为实验。' }) },
+      { path: '/', ready: page.getByRole('heading', { level: 1, name: '交互式物理实验室' }) },
       { path: '/lab?new=1', ready: page.getByLabel('物理场景') },
       { path: '/experiments', ready: page.getByRole('link', { name: '创建实验', exact: true }) },
       { path: '/geometry', ready: page.getByLabel('二维几何画布') },
@@ -218,7 +218,9 @@ for (const viewport of viewports) {
 
 test('captures the production visual review matrix', async ({ page }) => {
   const shots = [
-    { name: 'home-390x844', path: '/', viewport: viewports[0], ready: page.getByRole('heading', { level: 1, name: '让想法，成为实验。' }) },
+    { name: 'home-390x844', path: '/', viewport: viewports[0], ready: page.getByRole('heading', { level: 1, name: '交互式物理实验室' }) },
+    { name: 'chooser-390x844', path: '/lab?new=1&choose=1', viewport: viewports[0], ready: page.getByRole('heading', { name: '选择实验方向' }) },
+    { name: 'chooser-1366x768', path: '/lab?new=1&choose=1', viewport: viewports[3], ready: page.getByRole('heading', { name: '选择实验方向' }) },
     { name: 'workbench-844x390', path: '/lab?new=1', viewport: viewports[1], ready: page.getByLabel('物理场景') },
     { name: 'properties-768x1024', path: '/lab?new=1', viewport: viewports[2], ready: page.getByLabel('物理场景'), panel: 'properties' as const },
     { name: 'analysis-1366x768', path: '/lab?new=1', viewport: viewports[3], ready: page.getByLabel('物理场景'), panel: 'analysis' as const },
@@ -230,9 +232,10 @@ test('captures the production visual review matrix', async ({ page }) => {
     await page.setViewportSize(shot.viewport)
     await page.goto(shot.path)
     await expect(shot.ready).toBeVisible()
+    await expectNoHorizontalOverflow(page)
     if (shot.panel === 'properties') await openProperties(page, 'world')
     if (shot.panel === 'analysis') await openAnalysis(page)
-    await page.screenshot({ path: `test-results/visual-review/${shot.name}.png` })
+    await page.screenshot({ path: `test-results/visual-review/${shot.name}.png`, animations:'disabled' })
   }
 })
 

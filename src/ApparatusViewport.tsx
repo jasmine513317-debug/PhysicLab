@@ -1,6 +1,8 @@
 import { useId,useRef,useState } from 'react'
 import { baseView,circuitCamera,shadedColor,type Face,type Vector } from './circuitGeometry'
 import './apparatus.css'
+import { useCanvasZoom,svgZoomPoint,zoomScreen } from './canvasZoom'
+import type {Point} from './model'
 
 export type Apparatus={faces:Face[];lines:{points:Vector[];color:string;width?:number;dash?:string}[];labels:{point:Vector;text:string}[]}
 export const apparatus=():Apparatus=>({faces:[],lines:[],labels:[]})
@@ -12,6 +14,13 @@ export function ApparatusViewport({model,label,targets=[]}:{model:Apparatus;labe
   const [pan,setPan]=useState(false)
   const pointer=useRef<{id:number;x:number;y:number;initial:typeof baseView;target?:string;svgScale:number;moved:boolean}|undefined>(undefined)
   const uid=useId()
+  const svg=useRef<SVGSVGElement>(null)
+  function zoom(start:typeof baseView,anchor:Point,next:Point,factor:number) {
+    const result=zoomScreen(start,{x:400+start.panX,y:215+start.panY},anchor,next,factor)
+    setView({...start,zoom:result.zoom,panX:result.x-400,panY:result.y-215})
+  }
+  useCanvasZoom(svg,()=>view,(start,a,n,f)=>zoom(start,svgZoomPoint(svg.current!,a),svgZoomPoint(svg.current!,n),f),()=>{pointer.current=undefined})
+  const center={x:400,y:215}
   const {project}=circuitCamera(view)
   const path=(vertices:Vector[])=>vertices.map(v=>{const p=project(v);return p.x+','+p.y}).join(' ')
   const faces=model.faces.map(f=>({...f,depth:f.vertices.reduce((sum,v)=>sum+project(v).depth,0)/f.vertices.length})).sort((a,b)=>a.depth-b.depth)
@@ -20,11 +29,11 @@ export function ApparatusViewport({model,label,targets=[]}:{model:Apparatus;labe
       <button type="button" className="button compact" aria-pressed={!pan} onClick={()=>setPan(false)}>旋转</button>
       <button type="button" className="button compact" aria-pressed={pan} onClick={()=>setPan(true)}>平移</button>
       <button type="button" className="button compact" onClick={()=>setView({...view,yaw:0,pitch:0})}>正视</button>
-      <button type="button" className="button compact" aria-label="放大装置视角" onClick={()=>setView({...view,zoom:Math.min(view.zoom*1.2,2.5)})}>＋</button>
-      <button type="button" className="button compact" aria-label="缩小装置视角" onClick={()=>setView({...view,zoom:Math.max(view.zoom/1.2,.45)})}>−</button>
+      <button type="button" className="button compact" aria-label="放大装置视角" onClick={()=>zoom(view,center,center,1.3)}>＋</button>
+      <button type="button" className="button compact" aria-label="缩小装置视角" onClick={()=>zoom(view,center,center,1/1.3)}>−</button>
       <button type="button" className="button compact" onClick={()=>setView(baseView)}>复位</button>
     </div>
-    <svg viewBox="0 0 800 430" role={targets.length?'group':'img'} aria-label={label} onPointerDown={e=>{
+    <svg ref={svg} viewBox="0 0 800 430" role={targets.length?'group':'img'} aria-label={label} onPointerDown={e=>{
       if(e.button!==0||pointer.current)return
       const node=(e.target as Element).closest('[data-apparatus-target]')
       const target=targets.find(t=>t.id===node?.getAttribute('data-apparatus-target'))
@@ -53,7 +62,7 @@ export function ApparatusViewport({model,label,targets=[]}:{model:Apparatus;labe
         target.move?.(along/(length*drag.svgScale))
         return
       }
-      setView(pan?{...drag.initial,panX:drag.initial.panX+dx*800/e.currentTarget.clientWidth,panY:drag.initial.panY+dy*800/e.currentTarget.clientWidth}:
+      setView(pan?{...drag.initial,panX:drag.initial.panX+dx/drag.svgScale,panY:drag.initial.panY+dy/drag.svgScale}:
         {...drag.initial,yaw:drag.initial.yaw+dx*.6,pitch:Math.max(-80,Math.min(80,drag.initial.pitch-dy*.55))})
     }} onLostPointerCapture={()=>{pointer.current=undefined}}>
       <defs><radialGradient id={uid}><stop stopColor="#21364a"/><stop offset="1" stopColor="#0b131e"/></radialGradient></defs>

@@ -474,7 +474,7 @@ export default function SpatialWorkbench({source,physics,active,astronomy=false,
         axisOrigin={originMode==='body'?body?.position??axisOrigin:originMode==='manual'?axisOrigin:[0,0,0]}
         showGrid={!astronomy||(gridChoice??paused)} showAxes={!astronomy||(axesChoice??paused)} gridOpacity={astronomy?gridOpacity:1} celestial={astronomy}
         lensRays={lensRays}
-        focusBody={id=>{const target=engine.bodies.find(item=>item.id===id);if(target){setReference('world');setCamera({...camera,mode:'orbit',focus:target.position})}}}
+        focusBody={id=>{const target=engine.bodies.find(item=>item.id===id);if(target){setReference('world');setCamera({...camera,mode:'orbit',focus:target.position,distance:Math.max(.1,(target.visualRadius??target.radius)*(bodyMagnification[id]??1)*4.8)})}}}
         moveAxis={originMode==='manual'?setAxisOrigin:undefined}
         drawing={drawing?{plane:drawingPlane,offset:drawingOffset,commit:points=>{
           try {
@@ -501,7 +501,7 @@ export default function SpatialWorkbench({source,physics,active,astronomy=false,
           const next=changeSpatialView(observation,mode)
           setCamera(following&&next.mode!=='first'?{...next,focus:subtract(next.focus,following)}:next)
         }}><option value="orbit">轨道观察</option><option value="first">第一人称</option><option value="xy">XY 正交观察</option></select>
-        <button className="icon" aria-label="聚焦三维物体" title="聚焦三维物体" disabled={!body} onClick={()=>{if(body){setReference('world');setCamera({...camera,mode:'orbit',focus:body.position})}}}><Focus size={17}/></button>
+        <button className="icon" aria-label="聚焦三维物体" title="聚焦三维物体" disabled={!body} onClick={()=>{if(body){setReference('world');setCamera({...camera,mode:'orbit',focus:body.position,distance:Math.max(.1,(body.visualRadius??body.radius)*(bodyMagnification[body.id]??1)*4.8)})}}}><Focus size={17}/></button>
         <button className="icon" aria-label="重置三维视角" title="重置三维视角" onClick={()=>{setReference('world');setCamera(astronomy?sceneCamera(engine.state()):defaultSpatialCamera)}}><RotateCcw size={17}/></button>
         <button className="button compact" aria-label="放近三维视角" onClick={()=>setCamera(zoomSpatialCamera(camera,.8))}>＋</button>
         <button className="button compact" aria-label="拉远三维视角" onClick={()=>setCamera(zoomSpatialCamera(camera,1.25))}>－</button>

@@ -2,12 +2,12 @@ import { useLayoutEffect, useRef, useState } from 'react'
 import type { ExtendedSimulation } from './extended-physics'
 import type { Point } from './model'
 import { thinLens } from './schoolMechanics'
+import { clampViewZoom,useCanvasZoom,zoomScreen } from './canvasZoom'
 
-function render(ctx:CanvasRenderingContext2D,width:number,height:number,engine:ExtendedSimulation,planetFrame:boolean,axisMode:string,offset:Point,bodyIndex:number,view:Point,trails:boolean) {
+function render(ctx:CanvasRenderingContext2D,width:number,height:number,engine:ExtendedSimulation,planetFrame:boolean,axisMode:string,offset:Point,bodyIndex:number,view:Point,trails:boolean,zoom:number) {
   const {scene,current}=engine
   const accent='#a6bfff',white='#f5f5f2',grid='#303037'
-  ctx.fillStyle='#101012';ctx.fillRect(0,0,width,height)
-  ctx.lineWidth=1;ctx.font='12px monospace';ctx.textBaseline='middle'
+  ctx.lineWidth=1;ctx.font=`${12/zoom}px monospace`;ctx.textBaseline='middle'
   const line=(points:[number,number][],color:string,thickness=1)=>{
     if(!points.length)return
     ctx.beginPath();ctx.moveTo(...points[0]);for(const point of points.slice(1))ctx.lineTo(...point)
@@ -255,11 +255,17 @@ function render(ctx:CanvasRenderingContext2D,width:number,height:number,engine:E
 export function ExtendedCanvas({engine,revision,planetFrame}:{engine:ExtendedSimulation;revision:number;planetFrame:boolean}) {
   const [axisMode,setAxisMode]=useState('world'),[offset,setOffset]=useState<Point>({x:0,y:0})
   const [pan,setPan]=useState<Point>({x:0,y:0})
+  const [zoom,setZoom]=useState(1)
   const [trails,setTrails]=useState(true)
   const multi=engine.scene.extension==='double-pendulum'||Boolean(engine.gravity)
   const [bodyIndex,setBodyIndex]=useState(0)
   const drag=useRef<{pointer:number;x:number;y:number;offset:Point;origin:boolean}>(undefined)
-  const element=useRef<HTMLCanvasElement>(null),latest=useRef({engine,planetFrame,axisMode,offset,bodyIndex,pan,trails})
+  const element=useRef<HTMLCanvasElement>(null),latest=useRef({engine,planetFrame,axisMode,offset,bodyIndex,pan,trails,zoom})
+  useCanvasZoom(element,()=>({zoom,pan}),(start,a,n,f)=>{
+    const box=element.current!.getBoundingClientRect(),x=box.left+box.width/2,y=box.top+box.height/2
+    const next=zoomScreen(start,start.pan,{x:a.x-x,y:a.y-y},{x:n.x-x,y:n.y-y},f)
+    setZoom(next.zoom);setPan(next)
+  },()=>{drag.current=undefined})
   function draw() {
     const canvas=element.current,ctx=canvas?.getContext('2d')
     if(!canvas||!ctx||!canvas.clientWidth||!canvas.clientHeight)return
@@ -268,9 +274,13 @@ export function ExtendedCanvas({engine,revision,planetFrame}:{engine:ExtendedSim
     if(canvas.height!==Math.round(height*pixels))canvas.height=Math.round(height*pixels)
     ctx.setTransform(pixels,0,0,pixels,0,0)
     const view=latest.current
-    render(ctx,width,height,view.engine,view.planetFrame,view.axisMode,view.offset,view.bodyIndex,view.pan,view.trails)
+    ctx.fillStyle='#101012';ctx.fillRect(0,0,width,height)
+    ctx.translate(width/2+view.pan.x,height/2+view.pan.y)
+    ctx.scale(view.zoom,view.zoom)
+    ctx.translate(-width/2,-height/2)
+    render(ctx,width,height,view.engine,view.planetFrame,view.axisMode,{x:view.offset.x/view.zoom,y:view.offset.y/view.zoom},view.bodyIndex,{x:0,y:0},view.trails,view.zoom)
   }
-  useLayoutEffect(()=>{latest.current={engine,planetFrame,axisMode,offset,bodyIndex,pan,trails};draw()},[engine,revision,planetFrame,axisMode,offset,bodyIndex,pan,trails])
+  useLayoutEffect(()=>{latest.current={engine,planetFrame,axisMode,offset,bodyIndex,pan,trails,zoom};draw()},[engine,revision,planetFrame,axisMode,offset,bodyIndex,pan,trails,zoom])
   useLayoutEffect(()=>{
     const observer=new ResizeObserver(draw);observer.observe(element.current!)
     return ()=>observer.disconnect()
@@ -287,7 +297,9 @@ export function ExtendedCanvas({engine,revision,planetFrame}:{engine:ExtendedSim
         <option value={1}>{engine.gravity?'天体 2':'第二摆球'}</option>
         {engine.gravity&&<option value={2}>天体 3</option>}
       </select>}
-      <button type="button" className="button compact" onClick={()=>setPan({x:0,y:0})}>重置画布位置</button>
+      <button type="button" className="button compact" aria-label="放大实验画布" onClick={()=>setZoom(z=>clampViewZoom(z*1.3))}>＋</button>
+      <button type="button" className="button compact" aria-label="缩小实验画布" onClick={()=>setZoom(z=>clampViewZoom(z/1.3))}>−</button>
+      <button type="button" className="button compact" onClick={()=>{setPan({x:0,y:0});setZoom(1)}}>重置画布位置</button>
       {!schematic&&<button type="button" className="button compact" aria-pressed={trails} onClick={()=>setTrails(value=>!value)}>运动轨迹</button>}
     </div>
     <canvas ref={element} className="astronomy-canvas" aria-label="扩展实验画布" onPointerDown={event=>{
