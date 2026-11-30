@@ -123,6 +123,21 @@ function shape(ctx:CanvasRenderingContext2D,b:BodyConfig,center:Point,angle:numb
   ctx.restore()
 }
 
+function centerMark(ctx:CanvasRenderingContext2D,center:Point,selected:boolean) {
+  ctx.save()
+  ctx.setLineDash([])
+  ctx.lineCap='round'
+  ctx.strokeStyle='#10181a'
+  ctx.lineWidth=3.5
+  ctx.beginPath();ctx.moveTo(center.x-5,center.y);ctx.lineTo(center.x+5,center.y);ctx.moveTo(center.x,center.y-5);ctx.lineTo(center.x,center.y+5);ctx.stroke()
+  ctx.strokeStyle=selected?'#f4c76e':'#8de1ce'
+  ctx.lineWidth=1.25
+  ctx.beginPath();ctx.moveTo(center.x-4,center.y);ctx.lineTo(center.x+4,center.y);ctx.moveTo(center.x,center.y-4);ctx.lineTo(center.x,center.y+4);ctx.stroke()
+  ctx.beginPath();ctx.arc(center.x,center.y,2,0,Math.PI*2)
+  ctx.fillStyle=selected?'#f4c76e':'#b7f3e5';ctx.fill()
+  ctx.restore()
+}
+
 export function drawScene(ctx:CanvasRenderingContext2D, view:View, camera:Camera, scene:Experiment, display:Display, options:{
   physics?:Physics; selected?:string; overlay?:Overlay; trailSince?:number; baseline?:Sample[]; diagram?:boolean; replay?:ReplayView; move?:Map<string,Point>; snap?:SurfaceSnap; highlight?:string; dash?:number
   editing?:string; edit?:{body:BodyConfig;scaleAnchor?:(anchor:Point)=>Point}; rotating?:boolean; hidden?:ReadonlySet<string>; erase?:EraseView
@@ -227,6 +242,7 @@ export function drawScene(ctx:CanvasRenderingContext2D, view:View, camera:Camera
     const velocity=pose?{x:pose.vx,y:pose.vy}:live?.getLinearVelocity()??b.velocity
     const acceleration=pose?{x:pose.ax,y:pose.ay}:physics?.acceleration.get(b.id)??gravityVector(scene.environment)
     shape(ctx,edited??b,at,angle,camera.scale,b.id===selected||Boolean(options.selection?.has(b.id)),manyBodies&&b.id!==selected,b.id===highlight?dash:undefined)
+    centerMark(ctx,at,b.id===selected||Boolean(options.selection?.has(b.id)))
     if (b.type==='static') continue
     function drawVector(vector:Point, scale:number, color:string, label:string,unit:VectorUnit) {
       const factor=scale*(display.unitScale?.[unit]??1)*display.vectorScale*camera.scale

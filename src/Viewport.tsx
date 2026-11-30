@@ -164,9 +164,9 @@ export function Tools({tool,setTool,display,toggle,locked=false,ink,setInk,addPr
 }
 
 type ResizeHandle = NonNullable<ReturnType<typeof resizeHandleAt>>
-type Drag = {pointer:number;from:Point;pixel:Point;now:Point;camera:Camera;type:Tool|'pan'|'resize'|'rotate'|'erase'|'origin'|'force';positions:Map<string,Point>;moved?:boolean;body?:BodyConfig;target?:Target;snap?:SurfaceSnap;handle?:ResizeHandle;rotation?:{angle:number;bearing:number};erase?:EraseResult;force?:{id:string;value:Point;scale:number}}
+type Drag = {pointer:number;from:Point;pixel:Point;now:Point;camera:Camera;type:Tool|'pan'|'resize'|'rotate'|'erase'|'origin'|'force';positions:Map<string,Point>;moved?:boolean;body?:BodyConfig;target?:Target;connectionTarget?:Target;snap?:SurfaceSnap;handle?:ResizeHandle;rotation?:{angle:number;bearing:number};erase?:EraseResult;force?:{id:string;value:Point;scale:number}}
 type Target = {id:string;name:string;at:Point;body?:BodyConfig;joint?:Spring}
-type TargetMenu = {target:Target;pixel:Point}
+type TargetMenu = {target:Target;pixel:Point;confirmConnection?:boolean}
 const interaction: Record<Tool,string> = {
   select:'拖物体移动 · 拖空白平移 · 右键操作',
   draw:'按住鼠标左键绘制 · 触屏/触控笔直接画',
@@ -424,6 +424,17 @@ export function Viewport(props:ViewportProps) {
     const timer=single?setTimeout(()=>{lastTap.current=null;single()},400):undefined
     lastTap.current={id,pixel,time:now,timer,single}
   }
+  function tapConnection(target:Target,pixel:Point) {
+    const previous=lastTap.current,now=performance.now()
+    if(previous?.id===target.id&&now-previous.time<400&&Math.hypot(pixel.x-previous.pixel.x,pixel.y-previous.pixel.y)<12) {
+      clearTap()
+      select(target.id)
+      setTargetMenu({target,pixel,confirmConnection:true})
+      return
+    }
+    clearTap()
+    lastTap.current={id:target.id,pixel,time:now}
+  }
   function editingBody() {
     const b=editing && scene.bodies.find(body=>body.id===editing)
     if(!b)return
@@ -515,6 +526,20 @@ export function Viewport(props:ViewportProps) {
       select(link.group??link.id)
     }
   }
+  function disconnectConnection(id:string) {
+    const connections=scene.joints.filter(joint=>joint.id===id||joint.group===id)
+    if(!connections.length)return
+    const remaining=scene.joints.filter(joint=>!connections.includes(joint))
+    const removed=new Set(connectionAssembly(scene,id)?.nodes.map(node=>node.id)??[])
+    const endpoints=new Set(connections.flatMap(joint=>[joint.a,joint.b]))
+    for(const endpointId of endpoints) {
+      const endpoint=scene.bodies.find(body=>body.id===endpointId)
+      if(endpoint&&['轻小端点','固定端点'].includes(endpoint.name)&&!remaining.some(joint=>joint.a===endpointId||joint.b===endpointId))removed.add(endpointId)
+    }
+    if(change({bodies:scene.bodies.filter(body=>!removed.has(body.id)),joints:remaining},true)) {
+      select('')
+    }
+  }
   function targetById(id:string):Target|undefined {
     const config=scene.bodies.find(b=>b.id===id)
     if(config) {
@@ -549,6 +574,22 @@ export function Viewport(props:ViewportProps) {
       const t=lengthSquared?Math.max(0,Math.min(1,((world.x-a.x)*dx+(world.y-a.y)*dy)/lengthSquared)):0
       if(Math.hypot(world.x-a.x-t*dx,world.y-a.y-t*dy)<9/camera.scale)return targetById(j.group??j.id)
     }
+  }
+  function hitConnectionPoint(world:Point):Target|undefined {
+    let closest=11/camera.scale,best:Target|undefined
+    for(const config of scene.joints) {
+      const joint=physics.springJoints.get(config.id)
+      if(!joint)continue
+      const [a,b]=[joint.getAnchorA(),joint.getAnchorB()]
+      for(const at of [a,b]) {
+        const distance=Math.hypot(world.x-at.x,world.y-at.y)
+        if(distance<closest) {
+          const target=targetById(config.group??config.id)
+          if(target){closest=distance;best=target}
+        }
+      }
+    }
+    return best
   }
   function showTarget(target:Target,pixel:Point) {
     select(target.id)
@@ -681,6 +722,8 @@ export function Viewport(props:ViewportProps) {
     }
     const insideEdited=edited&&containsPoint(edited,world)
     const target=type==='select'?(insideEdited?targetById(edited!.id):hitTarget(world)):undefined
+    const connectionTarget=type==='select'?hitConnectionPoint(world):undefined
+    const selectionTarget=target??connectionTarget
     if(type==='select'&&target?.body&&(e.shiftKey||multiSelect)) {
       if(e.pointerType==='touch')e.currentTarget.setPointerCapture(e.pointerId)
       const next=new Set(selection)
@@ -691,19 +734,19 @@ export function Viewport(props:ViewportProps) {
       select(next.has(target.id)?target.id:next.values().next().value??'')
       return
     }
-    if(type==='select'&&!selection.has(target?.id??''))setSelection(new Set())
-    if(type==='select')select(target?.id??'')
+    if(type==='select'&&!selection.has(selectionTarget?.id??''))setSelection(new Set())
+    if(type==='select')select(selectionTarget?.id??'')
     const positions=new Map<string,Point>()
-    if(target) {
-      const ids=target.joint?(connectionAssembly(scene,target.id)?.ids??[target.joint.a,target.joint.b]):selection.has(target.id)?[...selection]:[target.id]
+    if(selectionTarget) {
+      const ids=selectionTarget.joint?(connectionAssembly(scene,selectionTarget.id)?.ids??[selectionTarget.joint.a,selectionTarget.joint.b]):selection.has(selectionTarget.id)?[...selection]:[selectionTarget.id]
       for(const id of ids) {
         const at=physics.bodies.get(id)?.getPosition()
         if(at)positions.set(id,{x:at.x,y:at.y})
       }
     }
     drag.current={pointer:e.pointerId,from:world,now:world,pixel,camera,
-      type:type==='select'&&!target?'pan':type,positions,
-      body:target?.body?{...target.body,angle:physics.bodies.get(target.id)?.getAngle()??target.body.angle}:undefined,target}
+      type:type==='select'&&!selectionTarget?'pan':type,positions,
+      body:target?.body?{...target.body,angle:physics.bodies.get(target.id)?.getAngle()??target.body.angle}:undefined,target:selectionTarget,connectionTarget}
     e.currentTarget.setPointerCapture(e.pointerId)
     if(target&&e.pointerType==='touch') hold.current=setTimeout(()=>{
       drag.current=null
@@ -871,7 +914,8 @@ export function Viewport(props:ViewportProps) {
           return position?{...body,position,angle:d.body?.id===body.id?d.body.angle:body.angle}:body
         })
         change({bodies,joints:updateRopeLengths(bodies,scene.joints,d.positions)},e.altKey)
-      } else if(d.body) {
+      } else if(d.connectionTarget?.joint)tapConnection(d.connectionTarget,pixel)
+      else if(d.body) {
         tapBody(d.body.id,pixel)
         if(!props.running)setEditingId(d.body.id)
       } else if(d.target?.joint)tapBody(d.target.id,pixel)
@@ -914,14 +958,20 @@ export function Viewport(props:ViewportProps) {
         requestAnimationFrame(()=>menuRef.current?.querySelector('button')?.focus())
       }}/>
     {targetMenu&&<div ref={menuRef} className="target-menu" role="group" aria-label="目标操作"
-      style={{left:'clamp(8px, '+(targetMenu.pixel.x+12)+'px, calc(100% - 123px))',top:'clamp(48px, '+(targetMenu.pixel.y+12)+'px, calc(100% - 48px))'}}
+      style={{left:'clamp(8px, '+(targetMenu.pixel.x+12)+'px, calc(100% - '+(targetMenu.confirmConnection?190:123)+'px))',top:'clamp(48px, '+(targetMenu.pixel.y+12)+'px, calc(100% - 48px))'}}
       onKeyDown={e=>{if(e.key==='Escape'){setTargetMenu(null);canvas.current?.focus()}}}>
-      {!targetMenu.target.body&&<button type="button" aria-label={'删除 '+targetMenu.target.name} onClick={()=>{
-        remove(targetMenu.target.id)
-        setTargetMenu(null)
-        canvas.current?.focus()
-      }}><Trash2 size={16}/> 删除目标</button>}
-      {targetMenu.target.body&&<button type="button" aria-label="变换物体" onClick={()=>beginTransform(targetMenu.target.id)}><MoveUpRight size={16}/> 变换物体</button>}
+      {targetMenu.confirmConnection?<>
+        <span className="target-confirm-text">取消这段连接？</span>
+        <button type="button" aria-label="取消连接" onClick={()=>{disconnectConnection(targetMenu.target.id);setTargetMenu(null);canvas.current?.focus()}}><Trash2 size={16}/> 取消连接</button>
+        <button type="button" aria-label="保留连接" onClick={()=>{setTargetMenu(null);canvas.current?.focus()}}><Check size={16}/> 保留连接</button>
+      </>:<>
+        {!targetMenu.target.body&&<button type="button" aria-label={'删除 '+targetMenu.target.name} onClick={()=>{
+          remove(targetMenu.target.id)
+          setTargetMenu(null)
+          canvas.current?.focus()
+        }}><Trash2 size={16}/> 删除目标</button>}
+        {targetMenu.target.body&&<button type="button" aria-label="变换物体" onClick={()=>beginTransform(targetMenu.target.id)}><MoveUpRight size={16}/> 变换物体</button>}
+      </>}
     </div>}
     <div className="view-heading"><div className="view-heading-left">
       <span className="view-tag"><Crosshair size={13}/> {isReplay?'历史回放':'模拟视图'}</span>
