@@ -67,7 +67,7 @@ test('drags a velocity handle and adds a spring between the body and a new fixed
   await page.getByLabel('拖动矢量').selectOption('velocity')
   await dragMouse(page,center,{x:center.x+68,y:center.y})
   await openProperties(page)
-  await expect(page.getByLabel('初始速度 X')).toContainText('5.000')
+  await expect(page.getByLabel('初始速度 X')).toHaveValue('5')
   await page.getByRole('button',{name:'关闭参数面板'}).click()
   await page.getByRole('button',{name:'连接工具箱',exact:true}).click()
   await expect(page.getByLabel('连接件').locator('option')).toHaveCount(5)
@@ -93,7 +93,7 @@ test('selects and edits a massive rope as one connection',async({page})=>{
   }
   await openProperties(page)
   await expect(page.getByLabel('当前物体').locator('option:checked')).toContainText('有质量绳')
-  const length=page.getByRole('spinbutton',{name:'总原长'})
+  const length=page.getByRole('spinbutton',{name:'总绳长'})
   await length.fill('3')
   await length.press('Enter')
   await expect(length).toHaveValue('3')

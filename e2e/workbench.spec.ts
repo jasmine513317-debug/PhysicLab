@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { emptyExperiment } from '../src/model'
-import { openImportedScene, pixelOf } from './helpers'
+import { openImportedScene, openProperties, pixelOf } from './helpers'
 
 test('uses the three-region workbench with optional panels closed', async ({ page }) => {
   await openImportedScene(page, emptyExperiment())
@@ -34,6 +34,23 @@ test('opens environment and analysis without stopping the simulation', async ({ 
   await page.getByRole('button', { name: '关闭分析面板' }).click()
   await expect(page.getByRole('region', { name: '数据分析' })).toHaveCount(0)
   await expect(page.getByRole('button', { name: '暂停', exact: true })).toBeVisible()
+})
+
+test('keeps the empty-scene hint clear of the properties panel', async ({ page }) => {
+  await page.setViewportSize({ width: 768, height: 1024 })
+  await openImportedScene(page, emptyExperiment())
+  await openProperties(page)
+
+  const hint = page.locator('.canvas-empty strong')
+  const panel = page.locator('.inspector-wrap')
+  await expect(hint).toBeVisible()
+  const hintBox = await hint.boundingBox()
+  const panelBox = await panel.boundingBox()
+  if (!hintBox || !panelBox) throw new Error('hint or properties panel has no box')
+  expect(hintBox.x + hintBox.width).toBeLessThan(panelBox.x)
+
+  await page.setViewportSize({ width: 390, height: 844 })
+  await expect(hint).toBeHidden()
 })
 
 test('keeps drawing tools usable when analysis opens on short desktops', async ({ page }) => {
