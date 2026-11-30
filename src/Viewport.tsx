@@ -5,6 +5,7 @@ import { displayPoint, polarPosition, rotate, screenPoint, worldPoint, zoomAt } 
 import { coordinateGridStep } from './coordinateOverlay'
 import { body, type BodyConfig, type Camera, type Coordinates, type Experiment, type Point, type Spring } from './model'
 import { defaultDisplay, drawScene, extraVectors, forceLabels, forceScale, velocityScale, type Display, type EraseView, type ExtraVector, type Overlay, type ReplayView } from './render'
+import { springGeometry } from './springs'
 import type { Sample } from './analysis'
 import type { Physics } from './physics'
 import { containsPoint } from './freeform'
@@ -214,6 +215,7 @@ export function Viewport(props:ViewportProps) {
   const menuRef=useRef<HTMLDivElement>(null)
   const [targetMenu,setTargetMenu]=useState<TargetMenu|null>(null)
   const [snapLabel,setSnapLabel]=useState<string>()
+  const [ropeAngle,setRopeAngle]=useState<number>()
   const [editingId,setEditingId]=useState('')
   const editing=tool==='select' && selected===editingId && !props.running && !props.replay ? editingId : ''
   const [cursor,setCursor]=useState('')
@@ -362,6 +364,7 @@ export function Viewport(props:ViewportProps) {
     const active=drag.current
     drag.current=null
     setSnapLabel(undefined)
+    setRopeAngle(undefined)
     cancelHold()
     if(active?.type==='draw') {
       setInkPreview(undefined)
@@ -442,6 +445,25 @@ export function Viewport(props:ViewportProps) {
     const snap=snapAt(d,point,bypass)
     drag.current={...d,snap}
     setSnapLabel(snap?snap.kind==='object'?'与 '+snap.surfaceName+' 贴合':snap.surfaceName+(snap.side==='above'?'上表面':'下表面'):undefined)
+  }
+  function updateRopeAngle(d:Drag,point:Point) {
+    if(!['select','rotate'].includes(d.type)||!d.moved||(!d.positions.size&&!d.body)) {setRopeAngle(undefined);return}
+    const moved=d.type==='select'?draggedPositions(d,point):new Map<string,Point>()
+    const edited=d.type==='rotate'?transformBody(d,point)?.body:undefined
+    const ids=new Set([...d.positions.keys(),...(d.body?[d.body.id]:[])])
+    const bodies=scene.bodies.map(body=>{
+      const live=physics.bodies.get(body.id)
+      const position=moved.get(body.id)??live?.getPosition()??body.position
+      const angle=live?.getAngle()??body.angle
+      return edited?.id===body.id?edited:{...body,position:{x:position.x,y:position.y},angle}
+    })
+    const ropes=scene.joints.filter(joint=>joint.connection==='rope'&&(ids.has(joint.a)||ids.has(joint.b)))
+    const joint=ropes[0]
+    if(!joint){setRopeAngle(undefined);return}
+    const a=bodies.find(body=>body.id===joint.a),b=bodies.find(body=>body.id===joint.b)
+    if(!a||!b)return
+    const {direction}=springGeometry(a,b,joint)
+    setRopeAngle(Math.atan2(direction.x,-direction.y)*180/Math.PI)
   }
   function targetById(id:string):Target|undefined {
     const config=scene.bodies.find(b=>b.id===id)
@@ -682,6 +704,7 @@ export function Viewport(props:ViewportProps) {
     if(d.rotation&&d.body&&d.moved)d.rotation=rotationAt(d.body,d.rotation,world,d.camera.scale)
     if(d.type==='pan'&&d.moved) setCamera({...d.camera,x:d.camera.x-(pixel.x-d.pixel.x)/d.camera.scale,y:d.camera.y+(pixel.y-d.pixel.y)/d.camera.scale})
     if(d.type==='select'||d.type==='resize'||d.type==='rotate')updateSnap(world,e.altKey)
+    updateRopeAngle(d,world)
   }
   function add(config:BodyConfig,freePlacement=false) {
     if(!change({bodies:[...scene.bodies,config]},freePlacement))return false
@@ -758,6 +781,8 @@ export function Viewport(props:ViewportProps) {
       const snap=snapAt(d,b,e.altKey)
       const body={...edit.body,position:snap?.position??edit.body.position}
       const bodies=scene.bodies.map(original=>original.id===body.id?body:original)
+      const affected=new Map(d.positions)
+      affected.set(body.id,body.position)
       const scaleAnchor=edit.scaleAnchor
       if(scaleAnchor) {
         const joints=scene.joints.map(j=>{
@@ -765,18 +790,19 @@ export function Viewport(props:ViewportProps) {
           if(j.b===body.id)return {...j,anchorB:scaleAnchor(j.anchorB)}
           return j
         })
-        change({bodies,joints},e.altKey)
-      } else change({bodies},e.altKey)
+        change({bodies, joints:updateRopeLengths(bodies,joints,affected)},e.altKey)
+      } else change({bodies,joints:updateRopeLengths(bodies,scene.joints,affected)},e.altKey)
       setCursor('')
     } else if(d.type==='select') {
       if(moved) {
         const positions=draggedPositions(d,b)
         const snap=snapAt(d,b,e.altKey)
-        change({bodies:scene.bodies.map(body=>{
+        const bodies=scene.bodies.map(body=>{
           if(snap?.bodyId===body.id)return {...body,position:snap.position,angle:snap.angle}
           const position=positions.get(body.id)
           return position?{...body,position,angle:d.body?.id===body.id?d.body.angle:body.angle}:body
-        })},e.altKey)
+        })
+        change({bodies,joints:updateRopeLengths(bodies,scene.joints,d.positions)},e.altKey)
       } else if(d.body) {
         tapBody(d.body.id,pixel)
         if(!props.running)setEditingId(d.body.id)
@@ -894,6 +920,7 @@ export function Viewport(props:ViewportProps) {
         ?'拖端点调开口 · 拖金色点调弯曲 · 拖外侧手柄旋转':'拖内部移动 · 拖边缘缩放 · 拖圆形手柄旋转'
       :'拖物体移动 · 单击变换 · 双击属性'}</span>}
     {snapLabel&&<div className="snap-hint" role="status"><Magnet size={14}/> 松手贴合 {snapLabel}</div>}
+    {ropeAngle!==undefined&&<output className="rope-angle-hint" role="status" aria-label="绳子与竖直方向夹角">相对竖直向下 <strong>{ropeAngle.toFixed(1)}°</strong></output>}
     {scene.bodies.length===0&&tool==='select'&&<div className="canvas-empty"><Orbit size={25}/><strong>当前场景为空</strong><span>使用底部的绘制工具，在画布上勾勒场景。</span></div>}
   </section>
 }
@@ -926,6 +953,17 @@ function translatedPosition(drag:Drag,point:Point,start:Point) {
 }
 function draggedPositions(drag:Drag,point:Point) {
   return new Map([...drag.positions].map(([id,p])=>[id,translatedPosition(drag,point,p)]))
+}
+
+function updateRopeLengths(bodies:BodyConfig[],joints:Spring[],moved:Map<string,Point>) {
+  if(!moved.size)return joints
+  return joints.map(joint=>{
+    if(joint.connection!=='rope'||(!moved.has(joint.a)&&!moved.has(joint.b)))return joint
+    const a=bodies.find(body=>body.id===joint.a),b=bodies.find(body=>body.id===joint.b)
+    if(!a||!b)return joint
+    const length=springGeometry(a,b,joint).length
+    return length>.001?{...joint,restLength:length}:joint
+  })
 }
 
 export function SceneDiagram({scene,scale=1}:{scene:Experiment;scale?:number}) {

@@ -9,6 +9,8 @@ import { withObjectRole, type EditableRole } from './objectRole'
 const roleLabels={marker:'视觉标记',body:'刚体',boundary:'碰撞边界',track:'轨道',field:'场源'} as const
 const roleHints={marker:'只显示，不参与碰撞',body:'参与碰撞；可设为动态或静态',boundary:'静态碰撞轮廓',track:'静态碰撞轨道',field:'静电场源，不参与碰撞'} as const
 const editableRoles:EditableRole[]=['marker','body','boundary','track','field']
+const verticalDownAngle=(direction:Point)=>Math.atan2(direction.x,-direction.y)*180/Math.PI
+const directionFromVerticalDown=(degrees:number)=>Math.atan2(Math.sin(degrees*Math.PI/180),-Math.cos(degrees*Math.PI/180))
 
 function NumberField({label,value,unit,onCommit,min,max,step='any',readOnly=false}:{
   label:string;value:number;unit?:string;onCommit:(n:number)=>boolean;min?:number;max?:number;step?:number|'any';readOnly?:boolean
@@ -228,10 +230,10 @@ export function Inspector({scene,selected,select,change,applyAngle,livePosition,
               return bodies?change({bodies,joints:scene.joints.map(joint=>joint.group===selected
                 ?{...joint,restLength:length/assembly.joints.length}:joint)},true):false
             }}/>
-          {ropeAssembly&&assemblyGeometry&&<NumberField label="方向角（+X 逆时针）" unit="°" min={-3600} max={3600}
-            value={Math.atan2(assemblyGeometry.direction.y,assemblyGeometry.direction.x)*180/Math.PI}
+          {ropeAssembly&&assemblyGeometry&&<NumberField label="相对竖直向下" unit="°" min={-3600} max={3600}
+            value={verticalDownAngle(assemblyGeometry.direction)}
             onCommit={degrees=>{
-              const bodies=setConnectionChainPose(scene.bodies,assembly.joints,assembly.length,degrees*Math.PI/180)
+              const bodies=setConnectionChainPose(scene.bodies,assembly.joints,assembly.length,directionFromVerticalDown(degrees))
               return bodies?change({bodies},true):false
             }}/>}
           {assembly.nodes.length>0&&<NumberField label="总质量" unit="kg" min={.001*assembly.nodes.length} max={100000}
@@ -259,9 +261,9 @@ export function Inspector({scene,selected,select,change,applyAngle,livePosition,
               }}/>
               {(()=>{
                 const geometry=springGeometry(springA,springB,j)
-                return <NumberField label="方向角（+X 逆时针）" unit="°" min={-3600} max={3600}
-                  value={Math.atan2(geometry.direction.y,geometry.direction.x)*180/Math.PI} onCommit={degrees=>{
-                    const moved=setConnectionPose(springA,springB,j,geometry.length,degrees*Math.PI/180)
+                return <NumberField label="相对竖直向下" unit="°" min={-3600} max={3600}
+                  value={verticalDownAngle(geometry.direction)} onCommit={degrees=>{
+                    const moved=setConnectionPose(springA,springB,j,geometry.length,directionFromVerticalDown(degrees))
                     return moved?change({bodies:scene.bodies.map(body=>body.id===moved.id?moved:body)},true):false
                   }}/>
               })()}

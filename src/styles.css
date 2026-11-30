@@ -272,6 +272,9 @@ small,.muted {color:var(--dim)}
 .target-menu button:hover,.target-menu button:focus-visible {background:var(--warning-panel);color:var(--text)}
 .target-menu button:focus-visible {outline-color:var(--warning);outline-offset:-1px}
 .snap-hint {position:absolute;left:50%;bottom:58px;transform:translateX(-50%);display:flex;align-items:center;gap:6px;padding:6px 9px;border:1px solid #4b9a8c;border-radius:6px;background:#163632;color:#baf4df;white-space:nowrap;pointer-events:none;font-size:12px}
+.rope-angle-hint {position:absolute;left:50%;top:63px;transform:translateX(-50%);display:flex;align-items:center;gap:8px;padding:7px 12px;border:1px solid #b59054;border-radius:999px;background:color-mix(in srgb,var(--panel) 92%,#d6a85d);color:var(--soft);box-shadow:0 4px 18px #0003;white-space:nowrap;pointer-events:none;font-size:12px;animation:rope-angle-in .16s ease-out}
+.rope-angle-hint strong {color:#f5c76b;font:600 13px var(--mono);font-variant-numeric:tabular-nums}
+@keyframes rope-angle-in {from{opacity:0;transform:translate(-50%,-4px)}to{opacity:1;transform:translate(-50%,0)}}
 .viewport-footer {bottom:12px;right:88px}
 .view-tag,.coordinates,.zoom {display:flex;align-items:center;white-space:nowrap}
 .coordinates,.zoom {background:#131315;border:1px solid var(--line);border-radius:7px;color:var(--soft)}
