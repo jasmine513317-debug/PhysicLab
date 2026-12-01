@@ -58,7 +58,7 @@ export const inkProvenanceSchema=z.object({
 export const bodySchema = z.object({
   id, name: z.string().trim().min(1).max(80), type: z.enum(['static','dynamic']),
   position: pointSchema, angle: finite, velocity: pointSchema, angularVelocity: finite,
-  mass: z.number().min(0.001).max(100000), friction: z.number().min(0).max(10),
+  mass: z.number().min(0).max(100000), friction: z.number().min(0).max(10),
   restitution: z.number().min(0).max(1), geometry,
   color: bodyColorSchema,
   strokeWidth: z.number().min(1).max(8).optional(),
@@ -67,6 +67,7 @@ export const bodySchema = z.object({
   surfaceLine:z.literal(true).optional(),
   rail:z.string().min(1).optional(),
 }).refine(b => b.role!=='constraint','约束必须使用弹簧连接，不能作为独立物体。')
+.refine(b => b.mass>=0.001 || b.type==='static'&&b.role==='marker','动态物体质量至少为 0.001 kg。')
 .refine(b => !b.surfaceLine || b.geometry.kind==='surface','线段地面需要表面几何。')
 .refine(b => !b.contactSide || b.surfaceLine || b.geometry.kind==='track','碰撞侧只适用于线段地面与轨道。')
 .refine(b => (b.geometry.kind !== 'surface'&&b.geometry.kind!=='track') || b.type === 'static', '表面和轨道必须设为静态。')
@@ -142,7 +143,7 @@ export const experimentSchema = z.object({
   }
   for (const j of scene.joints) {
     const a = bodies.get(j.a), b = bodies.get(j.b)
-    if (!a || !b || j.a === j.b || (a.type === 'static' && b.type === 'static')) {
+    if (!a || !b || j.a === j.b || (a.type === 'static' && b.type === 'static' && a.role!=='marker' && b.role!=='marker')) {
       ctx.addIssue({code:'custom', message:'弹簧必须连接两个不同的物体，且至少一个是动态物体。'})
     } else if (!j.connection&&springFrequency(j.stiffness, a, b) >= 30) {
       ctx.addIssue({code:'custom', message:'弹簧频率必须低于 30 Hz。请降低刚度或增加质量。'})

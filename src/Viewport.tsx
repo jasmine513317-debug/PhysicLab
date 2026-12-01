@@ -754,7 +754,7 @@ export function Viewport(props:ViewportProps) {
       else if(anchor) {
         const fixed=scene.bodies.find(b=>b.id===anchor.id)?.type==='static'
         const end=body(fixed?'轻小端点':'固定端点',{kind:'circle',radius:fixed ? .08 : .04},world.x,world.y,{
-          type:fixed?'dynamic':'static',mass:.05,color:'amber',
+          type:'static',mass:fixed?0:.05,color:'amber',...(fixed?{role:'marker' as const}:{}),
         })
         commitConnection(end,world,end)
       } else if(props.connectionTool==='rope'||props.connectionTool==='massRope') {
