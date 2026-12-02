@@ -79,6 +79,34 @@ test('drags a velocity handle and adds a spring between the body and a new fixed
   await expect(page.getByLabel('当前物体').locator('option:checked')).toHaveText('弹簧 1')
   await expect(page.getByLabel('当前物体').locator('option',{hasText:'固定端点'})).toHaveCount(1)
 })
+
+test('keeps a free endpoint on a light spring massless under gravity',async({page})=>{
+  const anchor=body('支点',{kind:'circle',radius:.12},-1,2.2,{type:'static'})
+  const scene={...emptyExperiment(),camera:{x:0,y:2.2,scale:80},bodies:[anchor]}
+  const canvas=await openImportedScene(page,scene)
+  const bounds=(await canvas.boundingBox())!
+  const anchorPoint=pixelOf(bounds,scene.camera,anchor.position)
+  const endPoint=pixelOf(bounds,scene.camera,{x:0,y:2.2})
+  await page.getByRole('button',{name:'连接工具箱',exact:true}).click()
+  await page.mouse.click(anchorPoint.x,anchorPoint.y)
+  await page.mouse.click(endPoint.x,endPoint.y)
+
+  await openProperties(page)
+  const current=page.getByLabel('当前物体')
+  await expect(current.locator('option',{hasText:'轻小端点'})).toHaveCount(1)
+  await current.selectOption({label:'轻小端点'})
+  await expect(page.getByText('静态物体 · 视觉标记')).toBeVisible()
+  await expect(page.getByRole('spinbutton',{name:'质量'})).toHaveCount(0)
+
+  await page.getByRole('button',{name:'关闭参数面板'}).click()
+  await page.getByRole('button',{name:'运行',exact:true}).click()
+  await expect(page.getByLabel('模拟时间')).not.toHaveText('0.000 s')
+  await page.getByRole('button',{name:'暂停',exact:true}).click()
+  await openProperties(page)
+  await current.selectOption({label:'轻小端点'})
+  await expect(page.getByRole('spinbutton',{name:'Y 坐标'})).toHaveValue('2.2')
+})
+
 test('selects and edits a massive rope as one connection',async({page})=>{
   const anchor=body('锚点',{kind:'circle',radius:.15},-1,2.2,{type:'static'})
   const weight=body('挂件',{kind:'circle',radius:.22},1,2.2)

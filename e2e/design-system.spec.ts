@@ -204,6 +204,14 @@ for (const viewport of viewports) {
         await tool.click()
         await expect(tool).toHaveAttribute('aria-pressed', 'true')
       }
+      if (viewport.width >= 520 && viewport.height <= 500) {
+        await tools.getByRole('button', { name: '选择', exact: true }).click()
+        await expect(tools.getByLabel('添加几何体或表面')).toBeInViewport()
+        await expect(tools.getByLabel('拖动矢量')).toBeInViewport()
+        const connectionLabel = tools.getByRole('button', { name: '连接工具箱' }).locator('span')
+        const labelBox = await connectionLabel.boundingBox()
+        expect(labelBox?.height).toBeLessThan(13)
+      }
       await openProperties(page)
       await expect(page.getByRole('complementary', { name: '参数面板' })).toBeVisible()
       await expect(page.getByRole('combobox', { name: '当前物体' })).toBeVisible()
