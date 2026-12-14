@@ -96,7 +96,7 @@ export function ExperimentChooser({groups}:{groups:readonly {domain:Domain;items
         {visible.map(({id,name,items},index)=><details key={id+Boolean(keyword||level)} data-domain={id} open={keyword||level?true:undefined}>
           <summary><span className="chooser-detail-index" aria-hidden="true">{String(index+1).padStart(2,'0')}</span>{name}<span className="chooser-detail-count" aria-hidden="true">{String(items.length).padStart(2,'0')}</span></summary>
           <div className="chooser-detail-body">
-            <ul>{items.map((item,itemIndex)=><li key={item.url} style={{'--item-index':itemIndex} as CSSProperties}><a href={item.url}>{item.title}<span className="chooser-level" data-level={item.level} aria-hidden="true" title={'难度：'+item.level}><i/><i/></span><ArrowUpRight size={11} aria-hidden="true"/></a></li>)}</ul>
+            <ul>{items.map((item,itemIndex)=><li key={item.url} style={{'--item-index':itemIndex} as CSSProperties}><a href={item.url}>{item.title}<ArrowUpRight size={11} aria-hidden="true"/></a></li>)}</ul>
           </div>
         </details>)}
       </div>

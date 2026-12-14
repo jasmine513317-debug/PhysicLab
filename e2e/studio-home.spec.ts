@@ -1,12 +1,12 @@
 import { expect, test } from '@playwright/test'
 import { emptyExperiment } from '../src/model'
-test('keeps the editorial instrument hero as the home page after initialization',async({page})=>{
+test('keeps the cinematic scene as the home page after initialization',async({page})=>{
   await page.goto('/')
-  await expect(page.getByRole('heading',{name:'让想法，成为实验。',exact:true})).toBeVisible()
+  await expect(page.getByRole('heading',{name:'交互式物理实验室',exact:true})).toBeVisible()
   await expect(page.getByRole('link',{name:'PhysicLab 首页'})).toBeVisible()
   await expect(page.getByRole('progressbar')).toHaveCount(0)
   await expect(page.getByRole('link',{name:'开始实验',exact:true})).toHaveCount(1)
-  await expect(page.locator('.home-workbench')).toBeVisible()
+  await expect(page.locator('.launch-atmosphere')).toBeVisible()
   await expect(page.locator('#app-sidebar')).toHaveCount(0)
   await expect(page.locator('.home-domains,.home-tools')).toHaveCount(0)
 })

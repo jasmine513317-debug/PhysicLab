@@ -1,269 +1,259 @@
 import { useEffect, useRef } from 'react'
 
-/**
- * 首页仪器屏中的斜抛运动预览。
- * 所有颜色与字体均从 :root 的 CSS 变量读取；除一条轨迹和一个质点外不绘制任何装饰性粒子。
- * 减少动态效果（媒体查询或 data-quiet）开启时只绘制一个静止姿态。
- */
+type Particle={x:number;y:number;size:number;speed:number;phase:number}
 
-const velocity = 10
-const angle = Math.PI / 4
-const gravity = 9.81
-const vx = velocity * Math.cos(angle)
-const vy = velocity * Math.sin(angle)
-const flightTime = 2 * vy / gravity
-const horizontalRange = vx * flightTime
-const apexHeight = vy * vy / (2 * gravity)
-
-export const heroPreview = {
-  speed: velocity.toFixed(2),
-  angle: (angle * 180 / Math.PI).toFixed(1),
-  gravity: gravity.toFixed(2),
-  apex: apexHeight.toFixed(2),
-  flight: flightTime.toFixed(2),
-  range: horizontalRange.toFixed(2),
-} as const
-
-type Palette = {
-  line: string
-  dim: string
-  subtle: string
-  energy: string
-  accent: string
-  mono: string
-}
-
-type PlotBounds = { left: number; right: number; top: number; bottom: number }
-
-const fallbackPalette: Palette = {
-  line: '#3A4E61',
-  dim: '#A3B1C2',
-  subtle: '#8798AB',
-  energy: '#E9BB70',
-  accent: '#9BD9E8',
-  mono: '"JetBrains Mono Variable", monospace',
-}
-
-function cssToken(style: CSSStyleDeclaration, name: string, fallback: string) {
-  return style.getPropertyValue(name).trim() || fallback
-}
+const velocity=10
+const angle=Math.PI/4
+const gravity=9.81
+const vx=velocity*Math.cos(angle)
+const vy=velocity*Math.sin(angle)
+const flight=2*vy/gravity
+const range=vx*flight
+const apex=vy*vy/(2*gravity)
 
 export function HeroSimulation() {
-  const canvasRef = useRef<HTMLCanvasElement>(null)
+  const canvasRef=useRef<HTMLCanvasElement>(null)
 
-  useEffect(() => {
-    const canvas = canvasRef.current
-    if (!canvas) return
-    const ctx = canvas.getContext('2d')
-    if (!ctx) return
+  useEffect(()=>{
+    const canvas=canvasRef.current
+    if(!canvas)return
+    const context=canvas.getContext('2d')
+    if(!context)return
+    const ctx=context
+    const reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    const particles:Particle[]=Array.from({length:46},(_,index)=>({
+      x:((index*47+19)%101)/101,
+      y:((index*67+31)%103)/103,
+      size:.45+(index%4)*.32,
+      speed:.35+(index%7)*.08,
+      phase:index*.73,
+    }))
+    let width=0
+    let height=0
+    let frame=0
+    let last=0
+    let start=performance.now()
+    let pointerX=0
+    let pointerY=0
+    let smoothX=0
+    let smoothY=0
 
-    const root = document.documentElement
-    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
-    let palette = fallbackPalette
-    let width = 0
-    let height = 0
-    let ratio = 1
-    let frame = 0
-    let start = performance.now()
-    let last = 0
-
-    const quiet = () => root.dataset.quiet === 'true' || reducedMotion.matches
-
-    const readPalette = () => {
-      const style = getComputedStyle(root)
-      palette = {
-        line: cssToken(style, '--line-strong', fallbackPalette.line),
-        dim: cssToken(style, '--dim', fallbackPalette.dim),
-        subtle: cssToken(style, '--subtle', fallbackPalette.subtle),
-        energy: cssToken(style, '--energy', fallbackPalette.energy),
-        accent: cssToken(style, '--accent', fallbackPalette.accent),
-        mono: cssToken(style, '--font-mono', fallbackPalette.mono),
-      }
-    }
-
-    const pointAt = (time: number, bounds: PlotBounds) => ({
-      x: bounds.left + (vx * time / horizontalRange) * (bounds.right - bounds.left),
-      y: bounds.bottom - ((vy * time - 0.5 * gravity * time * time) / apexHeight) * (bounds.bottom - bounds.top),
-    })
-
-    const draw = (now: number) => {
-      if (!width || !height) return
-      ctx.setTransform(ratio, 0, 0, ratio, 0, 0)
-      ctx.clearRect(0, 0, width, height)
-      ctx.lineCap = 'round'
-      ctx.lineJoin = 'round'
-
-      const compact = width < 440
-      const bounds: PlotBounds = {
-        left: compact ? 30 : 42,
-        right: width - 14,
-        top: 16,
-        bottom: height - (compact ? 22 : 28),
-      }
-      const plotWidth = bounds.right - bounds.left
-      const plotHeight = bounds.bottom - bounds.top
-      const monoFont = '9px ' + palette.mono
-
-      // 坐标轴与刻度
-      ctx.globalAlpha = 0.46
-      ctx.strokeStyle = palette.line
-      ctx.lineWidth = 1
-      ctx.beginPath()
-      ctx.moveTo(bounds.left, bounds.bottom + 0.5)
-      ctx.lineTo(bounds.right, bounds.bottom + 0.5)
-      ctx.moveTo(bounds.left + 0.5, bounds.bottom)
-      ctx.lineTo(bounds.left + 0.5, bounds.top)
-      ctx.stroke()
-
-      for (let tick = 0; tick <= 5; tick += 1) {
-        const x = bounds.left + plotWidth * tick / 5
-        const y = bounds.bottom - plotHeight * tick / 5
-        ctx.beginPath()
-        ctx.moveTo(x, bounds.bottom)
-        ctx.lineTo(x, bounds.bottom + (tick % 5 === 0 ? 5 : 3))
-        ctx.moveTo(bounds.left, y)
-        ctx.lineTo(bounds.left - (tick % 5 === 0 ? 5 : 3), y)
-        ctx.stroke()
-      }
-
-      // 最高点辅助线与标签
-      const apexPoint = pointAt(flightTime / 2, bounds)
-      ctx.globalAlpha = 0.34
-      ctx.strokeStyle = palette.accent
-      ctx.setLineDash([2, 5])
-      ctx.beginPath()
-      ctx.moveTo(apexPoint.x, apexPoint.y)
-      ctx.lineTo(apexPoint.x, bounds.bottom)
-      ctx.moveTo(bounds.left, apexPoint.y)
-      ctx.lineTo(apexPoint.x, apexPoint.y)
-      ctx.stroke()
-      ctx.setLineDash([])
-      ctx.globalAlpha = 0.78
-      ctx.fillStyle = palette.dim
-      ctx.font = monoFont
-      ctx.textAlign = 'left'
-      ctx.textBaseline = 'bottom'
-      ctx.fillText('APEX', apexPoint.x + 6, apexPoint.y - 4)
-
-      // 理论轨迹
-      ctx.strokeStyle = palette.energy
-      ctx.globalAlpha = 0.38
-      ctx.lineWidth = 1.1
-      ctx.setLineDash([3, 5])
-      ctx.beginPath()
-      for (let step = 0; step <= 72; step += 1) {
-        const p = pointAt(flightTime * step / 72, bounds)
-        if (step === 0) ctx.moveTo(p.x, p.y)
-        else ctx.lineTo(p.x, p.y)
-      }
-      ctx.stroke()
-      ctx.setLineDash([])
-
-      // 当前运动段与质点
-      const cycle = quiet() ? flightTime * 0.72 : Math.min(((now - start) % 6400) / 4600, 1) * flightTime
-      const current = pointAt(cycle, bounds)
-      ctx.globalAlpha = 1
-      ctx.strokeStyle = palette.energy
-      ctx.lineWidth = 1.45
-      ctx.beginPath()
-      for (let step = 0; step <= 64; step += 1) {
-        const p = pointAt(cycle * step / 64, bounds)
-        if (step === 0) ctx.moveTo(p.x, p.y)
-        else ctx.lineTo(p.x, p.y)
-      }
-      ctx.stroke()
-
-      const speedX = vx
-      const speedY = vy - gravity * cycle
-      const speed = Math.hypot(speedX, speedY) || 1
-      const arrow = compact ? 20 : 26
-      const arrowX = current.x + speedX / speed * arrow
-      const arrowY = current.y - speedY / speed * arrow
-      ctx.strokeStyle = palette.accent
-      ctx.globalAlpha = 0.8
-      ctx.lineWidth = 1
-      ctx.beginPath()
-      ctx.moveTo(current.x, current.y)
-      ctx.lineTo(arrowX, arrowY)
-      ctx.stroke()
-      const heading = Math.atan2(arrowY - current.y, arrowX - current.x)
-      ctx.beginPath()
-      ctx.moveTo(arrowX, arrowY)
-      ctx.lineTo(arrowX - Math.cos(heading - 0.5) * 4.5, arrowY - Math.sin(heading - 0.5) * 4.5)
-      ctx.moveTo(arrowX, arrowY)
-      ctx.lineTo(arrowX - Math.cos(heading + 0.5) * 4.5, arrowY - Math.sin(heading + 0.5) * 4.5)
-      ctx.stroke()
-
-      ctx.globalAlpha = 0.22
-      ctx.beginPath()
-      ctx.arc(current.x, current.y, 6.5, 0, Math.PI * 2)
-      ctx.stroke()
-      ctx.globalAlpha = 1
-      ctx.fillStyle = palette.energy
-      ctx.beginPath()
-      ctx.arc(current.x, current.y, 3, 0, Math.PI * 2)
-      ctx.fill()
-
-      // 时间读数与轴标签（单位）
-      ctx.fillStyle = palette.dim
-      ctx.globalAlpha = 0.82
-      ctx.font = monoFont
-      ctx.textBaseline = 'middle'
-      ctx.textAlign = 'left'
-      ctx.fillText(cycle.toFixed(2) + ' s', Math.min(current.x + 11, bounds.right - 34), Math.max(current.y - 11, bounds.top + 8))
-      ctx.textAlign = 'right'
-      ctx.fillText('x / m', bounds.right, bounds.bottom + (compact ? 12 : 16))
-      ctx.textAlign = 'left'
-      ctx.fillText('y / m', bounds.left - (compact ? 4 : 8), bounds.top - 2)
-      ctx.globalAlpha = 1
-    }
-
-    const loop = (now: number) => {
-      if (now - last >= 33) {
-        draw(now)
-        last = now
-      }
-      frame = requestAnimationFrame(loop)
-    }
-
-    const restart = () => {
-      cancelAnimationFrame(frame)
-      if (quiet()) {
-        draw(performance.now())
-        return
-      }
-      start = performance.now()
-      last = 0
-      frame = requestAnimationFrame(loop)
-    }
-
-    const resize = () => {
-      const rect = canvas.getBoundingClientRect()
-      if (!rect.width || !rect.height) return
-      ratio = Math.min(2, window.devicePixelRatio || 1)
-      width = rect.width
-      height = rect.height
-      canvas.width = Math.round(width * ratio)
-      canvas.height = Math.round(height * ratio)
-      readPalette()
+    function resize() {
+      const rect=canvas!.getBoundingClientRect()
+      const dpr=Math.min(2,window.devicePixelRatio||1)
+      width=rect.width
+      height=rect.height
+      canvas!.width=Math.round(width*dpr)
+      canvas!.height=Math.round(height*dpr)
+      ctx.setTransform(dpr,0,0,dpr,0,0)
       draw(performance.now())
     }
 
-    const observer = new ResizeObserver(resize)
-    observer.observe(canvas)
-    const motionObserver = new MutationObserver(restart)
-    motionObserver.observe(root, { attributes: true, attributeFilter: ['data-quiet', 'data-theme'] })
-    reducedMotion.addEventListener('change', restart)
-    resize()
-    if (!quiet()) frame = requestAnimationFrame(loop)
+    function draw(now:number) {
+      if(!width||!height)return
+      ctx.setTransform(Math.min(2,window.devicePixelRatio||1),0,0,Math.min(2,window.devicePixelRatio||1),0,0)
+      ctx.clearRect(0,0,width,height)
+      smoothX+=(pointerX-smoothX)*.045
+      smoothY+=(pointerY-smoothY)*.045
+      const seconds=reduced?1.05:(now-start)/1000
 
-    return () => {
-      cancelAnimationFrame(frame)
-      observer.disconnect()
-      motionObserver.disconnect()
-      reducedMotion.removeEventListener('change', restart)
+      const glow=ctx.createRadialGradient(width*.57,height*.43,0,width*.57,height*.43,width*.52)
+      glow.addColorStop(0,'rgba(55,132,190,.13)')
+      glow.addColorStop(.5,'rgba(22,70,110,.055)')
+      glow.addColorStop(1,'rgba(4,9,15,0)')
+      ctx.fillStyle=glow
+      ctx.fillRect(0,0,width,height)
+
+      ctx.lineWidth=1
+      ctx.strokeStyle='rgba(126,179,218,.052)'
+      const grid=44
+      const offsetX=(smoothX*7)%grid
+      const offsetY=(smoothY*5)%grid
+      ctx.beginPath()
+      for(let x=-grid+offsetX;x<width+grid;x+=grid){ctx.moveTo(x,0);ctx.lineTo(x,height)}
+      for(let y=-grid+offsetY;y<height+grid;y+=grid){ctx.moveTo(0,y);ctx.lineTo(width,y)}
+      ctx.stroke()
+
+      for(const particle of particles){
+        const px=particle.x*width+smoothX*10*particle.size
+        const py=((particle.y*height-seconds*particle.speed*9)%height+height)%height
+        const alpha=.12+.22*(.5+.5*Math.sin(seconds*.8+particle.phase))
+        ctx.fillStyle=`rgba(144,213,241,${alpha})`
+        ctx.beginPath()
+        ctx.arc(px,py,particle.size,0,Math.PI*2)
+        ctx.fill()
+      }
+
+      const cx=width*.58+smoothX*12
+      const cy=height*.44+smoothY*9
+      ctx.save()
+      ctx.translate(cx,cy)
+      ctx.rotate(-.22+seconds*.018)
+      for(let ring=0;ring<3;ring++){
+        const rx=width*(.25+ring*.075)
+        const ry=height*(.19+ring*.06)
+        ctx.strokeStyle=`rgba(116,203,235,${.11-ring*.022})`
+        ctx.lineWidth=1
+        ctx.setLineDash(ring===1?[2,7]:[])
+        ctx.beginPath()
+        ctx.ellipse(0,0,rx,ry,0,Math.PI*.08,Math.PI*(1.72+ring*.06))
+        ctx.stroke()
+        const orbit=seconds*(.24+ring*.08)+ring*2.1
+        const ox=Math.cos(orbit)*rx
+        const oy=Math.sin(orbit)*ry
+        ctx.setLineDash([])
+        ctx.fillStyle=`rgba(157,232,255,${.65-ring*.14})`
+        ctx.shadowColor='#72d7ff'
+        ctx.shadowBlur=9
+        ctx.beginPath()
+        ctx.arc(ox,oy,ring===0?2.2:1.4,0,Math.PI*2)
+        ctx.fill()
+        ctx.shadowBlur=0
+      }
+      ctx.restore()
+
+      const left=Math.max(42,width*.075)
+      const right=width-Math.max(30,width*.055)
+      const top=height*.17
+      const ground=height*.76
+      const plotWidth=right-left
+      const plotHeight=ground-top
+      const point=(t:number)=>({x:left+(vx*t/range)*plotWidth,y:ground-((vy*t-.5*gravity*t*t)/apex)*plotHeight})
+
+      ctx.strokeStyle='rgba(133,190,222,.16)'
+      ctx.lineWidth=1
+      ctx.beginPath()
+      ctx.moveTo(left-12,ground+.5)
+      ctx.lineTo(right+10,ground+.5)
+      ctx.stroke()
+      ctx.strokeStyle='rgba(133,190,222,.08)'
+      ctx.beginPath()
+      ctx.moveTo(left,top-16)
+      ctx.lineTo(left,ground+12)
+      ctx.stroke()
+      for(let tick=0;tick<=10;tick++){
+        const x=left+plotWidth*tick/10
+        ctx.strokeStyle='rgba(133,190,222,.13)'
+        ctx.beginPath()
+        ctx.moveTo(x,ground)
+        ctx.lineTo(x,ground+(tick%5===0?7:4))
+        ctx.stroke()
+      }
+
+      ctx.setLineDash([3,6])
+      ctx.strokeStyle='rgba(139,197,227,.25)'
+      ctx.beginPath()
+      for(let step=0;step<=90;step++){
+        const p=point(flight*step/90)
+        if(step===0)ctx.moveTo(p.x,p.y)
+        else ctx.lineTo(p.x,p.y)
+      }
+      ctx.stroke()
+      ctx.setLineDash([])
+
+      const cycle=reduced?0:(now-start)%5200
+      const progress=reduced?.72:Math.min(cycle/3600,1)
+      const time=flight*progress
+      const fade=reduced?1:Math.min(1,cycle/220,(5200-cycle)/320)
+      const current=point(time)
+      const trail=ctx.createLinearGradient(left,ground,current.x,current.y)
+      trail.addColorStop(0,'rgba(83,157,205,.12)')
+      trail.addColorStop(.55,'rgba(112,211,248,.72)')
+      trail.addColorStop(1,'rgba(224,249,255,.98)')
+      ctx.save()
+      ctx.globalAlpha=fade
+      ctx.strokeStyle=trail
+      ctx.lineWidth=1.7
+      ctx.shadowColor='#67d5ff'
+      ctx.shadowBlur=9
+      ctx.beginPath()
+      for(let step=0;step<=80;step++){
+        const p=point(time*step/80)
+        if(step===0)ctx.moveTo(p.x,p.y)
+        else ctx.lineTo(p.x,p.y)
+      }
+      ctx.stroke()
+      ctx.shadowBlur=0
+
+      const arrowScale=Math.min(30,plotWidth*.055)
+      const speedX=vx
+      const speedY=vy-gravity*time
+      const speed=Math.hypot(speedX,speedY)||1
+      const arrowX=current.x+speedX/speed*arrowScale
+      const arrowY=current.y-speedY/speed*arrowScale
+      ctx.strokeStyle='rgba(174,232,250,.62)'
+      ctx.lineWidth=1
+      ctx.beginPath()
+      ctx.moveTo(current.x,current.y)
+      ctx.lineTo(arrowX,arrowY)
+      ctx.stroke()
+      const direction=Math.atan2(arrowY-current.y,arrowX-current.x)
+      ctx.beginPath()
+      ctx.moveTo(arrowX,arrowY)
+      ctx.lineTo(arrowX-Math.cos(direction-.5)*5,arrowY-Math.sin(direction-.5)*5)
+      ctx.moveTo(arrowX,arrowY)
+      ctx.lineTo(arrowX-Math.cos(direction+.5)*5,arrowY-Math.sin(direction+.5)*5)
+      ctx.stroke()
+
+      const ballGlow=ctx.createRadialGradient(current.x,current.y,0,current.x,current.y,19)
+      ballGlow.addColorStop(0,'rgba(224,250,255,.95)')
+      ballGlow.addColorStop(.2,'rgba(112,215,255,.65)')
+      ballGlow.addColorStop(1,'rgba(76,182,240,0)')
+      ctx.fillStyle=ballGlow
+      ctx.beginPath()
+      ctx.arc(current.x,current.y,19,0,Math.PI*2)
+      ctx.fill()
+      ctx.fillStyle='#e9fbff'
+      ctx.shadowColor='#8be4ff'
+      ctx.shadowBlur=14
+      ctx.beginPath()
+      ctx.arc(current.x,current.y,3.4,0,Math.PI*2)
+      ctx.fill()
+      ctx.shadowBlur=0
+
+      ctx.fillStyle='rgba(164,214,237,.64)'
+      ctx.font='9px "JetBrains Mono Variable", monospace'
+      ctx.fillText(`${time.toFixed(2)} s`,current.x+13,current.y-12)
+      const apexPoint=point(flight/2)
+      ctx.fillStyle='rgba(135,192,219,.42)'
+      ctx.fillText('APEX',apexPoint.x-11,apexPoint.y-15)
+      ctx.strokeStyle='rgba(135,192,219,.25)'
+      ctx.beginPath()
+      ctx.moveTo(apexPoint.x,apexPoint.y-7)
+      ctx.lineTo(apexPoint.x,apexPoint.y-2)
+      ctx.stroke()
+      ctx.restore()
+
+      ctx.fillStyle='rgba(126,174,201,.38)'
+      ctx.font='8px "JetBrains Mono Variable", monospace'
+      ctx.fillText('X / m',right-24,ground+22)
+      ctx.fillText('Y / m',left-27,top-19)
     }
-  }, [])
 
-  return <canvas ref={canvasRef} className="hero-simulation" aria-hidden="true" />
+    function loop(now:number) {
+      if(now-last>=32){draw(now);last=now}
+      frame=requestAnimationFrame(loop)
+    }
+    function onPointerMove(event:PointerEvent) {
+      const rect=canvas!.getBoundingClientRect()
+      pointerX=(event.clientX-rect.left)/rect.width-.5
+      pointerY=(event.clientY-rect.top)/rect.height-.5
+    }
+    function onPointerLeave() {pointerX=0;pointerY=0}
+    const observer=new ResizeObserver(resize)
+    observer.observe(canvas)
+    canvas.addEventListener('pointermove',onPointerMove)
+    canvas.addEventListener('pointerleave',onPointerLeave)
+    resize()
+    start=performance.now()
+    if(!reduced)frame=requestAnimationFrame(loop)
+    return ()=>{
+      observer.disconnect()
+      cancelAnimationFrame(frame)
+      canvas.removeEventListener('pointermove',onPointerMove)
+      canvas.removeEventListener('pointerleave',onPointerLeave)
+    }
+  },[])
+
+  return <canvas ref={canvasRef} className="hero-simulation" aria-hidden="true"/>
 }
