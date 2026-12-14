@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from 'react'
 import { flushSync } from 'react-dom'
-import { Check, ChevronsUpDown, Crosshair, Eraser, Grid2X2, LocateFixed, Magnet, Minus, MousePointer2, MoveUpRight, Orbit, PenLine, Plus, Spline, Trash2, Waves, Zap } from 'lucide-react'
+import { Check, ChevronsUpDown, Crosshair, Eraser, Grid2X2, LocateFixed, Magnet, Minus, MousePointer2, MoveUpRight, PenLine, Plus, Spline, Trash2, Waves, Zap } from 'lucide-react'
+import { EmptyInstrument } from './EmptyInstrument'
 import { displayPoint, polarPosition, rotate, screenPoint, worldPoint, zoomAt } from './coordinates'
 import { coordinateGridStep } from './coordinateOverlay'
 import { body, type BodyConfig, type Camera, type Coordinates, type Experiment, type Point, type Spring } from './model'
@@ -1084,7 +1085,7 @@ export function Viewport(props:ViewportProps) {
     {snapLabel&&<div className="snap-hint" role="status"><Magnet size={14}/> 松手贴合 {snapLabel}</div>}
     {ropeConnectCandidate&&<button type="button" className="rope-connect-hint" onPointerDown={e=>e.stopPropagation()} onClick={()=>connectRopeEndpoint(ropeConnectCandidate)}><Waves size={15}/>连接绳端</button>}
     {ropeAngle!==undefined&&<output className="rope-angle-hint" role="status" aria-label="绳子与竖直方向夹角">相对竖直向下 <strong>{ropeAngle.toFixed(1)}°</strong></output>}
-    {scene.bodies.length===0&&tool==='select'&&<div className="canvas-empty"><Orbit size={25}/><strong>当前场景为空</strong><span>使用底部的绘制工具，在画布上勾勒场景。</span></div>}
+    {scene.bodies.length===0&&tool==='select'&&<div className="canvas-empty"><EmptyInstrument/><strong>当前场景为空</strong><span>使用底部的绘制工具，在画布上勾勒场景。</span></div>}
   </section>
 }
 

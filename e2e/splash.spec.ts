@@ -1,22 +1,21 @@
 import { expect,test } from '@playwright/test'
 
-test('keeps the orbit and nebula moving on the ready home page',async({page})=>{
+test('shows a live instrument preview on the home page and honours reduced motion',async({page})=>{
   await page.emulateMedia({reducedMotion:'no-preference'})
   await page.setViewportSize({width:390,height:844})
   await page.goto('/')
-  const enter=page.getByRole('link',{name:'开始实验'})
+  const enter=page.getByRole('link',{name:'开始实验',exact:true})
   await expect(enter).toBeVisible()
-  await expect(enter).toHaveCSS('opacity','1')
-  const canvas=page.locator('.launch-canvas')
-  const wisp=page.locator('.launch-wisp-left')
+  await expect(page.locator('.home-workbench')).toBeVisible()
+  const canvas=page.locator('.hero-simulation')
+  await expect(canvas).toBeVisible()
   const firstFrame=await canvas.evaluate((el:HTMLCanvasElement)=>el.toDataURL())
-  const initialTransform=await wisp.evaluate(el=>getComputedStyle(el).transform)
-  const brand=await page.locator('.launch-brand').boundingBox()
-  await expect.poll(()=>canvas.evaluate((el:HTMLCanvasElement)=>el.toDataURL())).not.toBe(firstFrame)
-  await expect.poll(()=>wisp.evaluate(el=>getComputedStyle(el).transform)).not.toBe(initialTransform)
-  expect(await page.locator('.launch-brand').boundingBox()).toEqual(brand)
+  await expect.poll(()=>canvas.evaluate((el:HTMLCanvasElement)=>el.toDataURL()),{timeout:8000}).not.toBe(firstFrame)
   await page.emulateMedia({reducedMotion:'reduce'})
-  await expect.poll(()=>wisp.evaluate(el=>getComputedStyle(el).transform)).toBe('matrix(1, 0, 0, 1, 0, 0)')
+  await expect.poll(()=>canvas.evaluate((el:HTMLCanvasElement)=>{
+    const first=el.toDataURL()
+    return new Promise<string>(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve(first===el.toDataURL()?'still':'moving'))))
+  })).toBe('still')
   await expect(enter).toBeVisible()
 })
 
@@ -45,24 +44,24 @@ test('reports completed startup tasks before revealing the application and skips
   } finally {unblock()}
 })
 
-test('renders a still splash with reduced motion and tolerates a missing planet texture',async({page})=>{
+test('renders a still startup at mobile while the application chunk is delayed',async({page})=>{
   await page.emulateMedia({reducedMotion:'reduce'})
   await page.setViewportSize({width:390,height:844})
-  await page.route(/\/assets\/planet-[^/]+\.jpg$/,route=>route.abort())
   let unblock=()=>{}
   const blocked=new Promise<void>(resolve=>{unblock=resolve})
   await page.route(/\/assets\/App-[^/]+\.js$/,async route=>{await blocked;await route.continue()})
   try {
     await page.goto('/lab?new=1',{waitUntil:'domcontentloaded'})
-    const canvas=page.locator('.launch-canvas')
-    await expect(canvas).toBeVisible()
-    await canvas.evaluate(()=>new Promise(requestAnimationFrame))
-    const before=await canvas.evaluate((el:HTMLCanvasElement)=>el.toDataURL())
-    await canvas.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))))
-    expect(await canvas.evaluate((el:HTMLCanvasElement)=>el.toDataURL())).toBe(before)
+    const boot=page.locator('.launch-boot')
+    await expect(boot).toBeVisible()
+    await expect(page.getByRole('progressbar',{name:'启动进度'})).toBeVisible()
+    const first=await boot.boundingBox()
+    await page.waitForTimeout(120)
+    expect(await boot.boundingBox()).toEqual(first)
     expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(390)
     unblock()
     await expect(page.getByLabel('物理场景')).toBeVisible()
-    await expect(canvas).toHaveCount(0)
+    await expect(boot).toHaveCount(0)
+    await expect(page.getByRole('progressbar',{name:'启动进度'})).toHaveCount(0)
   } finally {unblock()}
 })

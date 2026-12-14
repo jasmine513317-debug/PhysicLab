@@ -41,6 +41,45 @@ test('uses shared visual tokens and control geometry', async ({ page }) => {
   expect(await step.evaluate(element => getComputedStyle(element).height)).toBe(tokens[3][1])
 })
 
+test('uses the instrument palette, serif display type and amber action color', async ({ page }) => {
+  await page.goto('/')
+  const hero = page.getByRole('heading', { level: 1, name: '让想法，成为实验。' })
+  await expect(hero).toBeVisible()
+  const result = await page.evaluate(() => {
+    const root = getComputedStyle(document.documentElement)
+    const heading = getComputedStyle(document.querySelector('.launch-brand h1')!)
+    const action = getComputedStyle(document.querySelector('.launch-enter')!)
+    const surface = getComputedStyle(document.querySelector('.home-workbench')!)
+    const probe = document.createElement('span')
+    probe.style.fontFamily = root.getPropertyValue('--font-figure').trim()
+    document.body.append(probe)
+    const headingFamilyToken = getComputedStyle(probe).fontFamily
+    probe.remove()
+    return {
+      tokens: Object.fromEntries(['--pl-background', '--pl-panel', '--pl-text', '--pl-subtle', '--energy', '--accent', '--field', '--trajectory', '--control-height', '--font-figure']
+        .map(name => [name, root.getPropertyValue(name).trim()])),
+      headingFont: heading.fontFamily,
+      headingFamilyToken,
+      headingWeight: heading.fontWeight,
+      actionBackground: action.backgroundColor,
+      surfaceBackground: surface.backgroundColor,
+    }
+  })
+  expect(result.tokens['--pl-background']).toBe('#0A0E14')
+  expect(result.tokens['--pl-panel']).toBe('#141D28')
+  expect(result.tokens['--pl-text']).toBe('#EDF2F7')
+  expect(result.tokens['--energy']).toBe('#E9BB70')
+  expect(result.tokens['--accent']).toBe('#9BD9E8')
+  expect(result.tokens['--field']).toBe('#72CFA5')
+  expect(result.tokens['--trajectory']).toBe('#A8BFFF')
+  expect(result.tokens['--control-height']).toBe('38px')
+  expect(result.headingFont).toBe(result.headingFamilyToken)
+  expect(result.headingFont).toContain('Iowan Old Style')
+  expect(result.headingWeight).toBe('400')
+  expect(result.actionBackground).toBe('rgb(233, 187, 112)')
+  expect(result.surfaceBackground).toBe('rgb(20, 29, 40)')
+})
+
 test('keeps disabled, tooltip and focus states consistent', async ({ page }) => {
   await openImportedScene(page, emptyExperiment())
   const undo = page.getByRole('button', { name: '撤销', exact: true })
@@ -176,7 +215,7 @@ for (const viewport of viewports) {
   test(`keeps workspaces and core controls accessible at ${viewport.width}×${viewport.height}`, async ({ page }) => {
     await page.setViewportSize(viewport)
     const routes = [
-      { path: '/', ready: page.getByRole('heading', { level: 1, name: '交互式物理实验室' }) },
+      { path: '/', ready: page.getByRole('heading', { level: 1, name: '让想法，成为实验。' }) },
       { path: '/lab?new=1', ready: page.getByLabel('物理场景') },
       { path: '/experiments', ready: page.getByRole('link', { name: '创建实验', exact: true }) },
       { path: '/geometry', ready: page.getByLabel('二维几何画布') },
@@ -226,7 +265,7 @@ for (const viewport of viewports) {
 
 test('captures the production visual review matrix', async ({ page }) => {
   const shots = [
-    { name: 'home-390x844', path: '/', viewport: viewports[0], ready: page.getByRole('heading', { level: 1, name: '交互式物理实验室' }) },
+    { name: 'home-390x844', path: '/', viewport: viewports[0], ready: page.getByRole('heading', { level: 1, name: '让想法，成为实验。' }) },
     { name: 'chooser-390x844', path: '/lab?new=1&choose=1', viewport: viewports[0], ready: page.getByRole('heading', { name: '选择实验方向' }) },
     { name: 'chooser-1366x768', path: '/lab?new=1&choose=1', viewport: viewports[3], ready: page.getByRole('heading', { name: '选择实验方向' }) },
     { name: 'workbench-844x390', path: '/lab?new=1', viewport: viewports[1], ready: page.getByLabel('物理场景') },

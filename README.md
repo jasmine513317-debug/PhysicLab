@@ -13,7 +13,7 @@ npm install
 npm run dev
 ```
 
-Open the local address printed by Vite. The overview is at `/`, the workspace at `/lab`, Geometry Studio at `/geometry`, and the experiment library at `/experiments`. The overview uses a restrained sci-fi HUD, a live Canvas2D projectile simulation, sparse telemetry and compact domain entry points. The responsive sidebar provides main navigation, recent experiments, and grouped template shortcuts; it becomes an icon rail on medium screens and a drawer with a mobile top bar on phones.
+Open the local address printed by Vite. The overview is at `/`, the workspace at `/lab`, Geometry Studio at `/geometry`, and the experiment library at `/experiments`. The overview uses a restrained instrument-console language: deep graphite plates, serif display type, a live Canvas2D projectile preview with unit readouts, and compact domain entry points. The responsive sidebar provides main navigation, recent experiments, and grouped template shortcuts; it becomes an icon rail on medium screens and a drawer with a mobile top bar on phones.
 
 ```sh
 npm run test
@@ -34,6 +34,7 @@ The build writes `dist/`. Install Playwright test browsers with `npx playwright 
 | [docs/user-guide.md](docs/user-guide.md) | Editing, playback, comparisons, and saving |
 | [docs/architecture.md](docs/architecture.md) | Technical design and architecture diagram |
 | [docs/studio-2.0-phase-0.md](docs/studio-2.0-phase-0.md) | Studio 2.0 project audit, data migration, and rollback plan |
+| [docs/design-system.md](docs/design-system.md) | Instrument design system: palette, typography, motion, key screens, and verification |
 | [docs/physics-models.md](docs/physics-models.md) | Physical models, units, and assumptions |
 | [docs/testing.md](docs/testing.md) | Validation cases, tolerances, and commands |
 | [docs/deployment.md](docs/deployment.md) | Static hosting instructions |

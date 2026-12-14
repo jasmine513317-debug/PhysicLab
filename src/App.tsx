@@ -1,5 +1,7 @@
 import { Component, lazy, Suspense, useEffect, useRef, useState, type CSSProperties,type ReactNode } from 'react'
-import { Activity, ArrowLeft, ArrowRight, ArrowUpRight, Atom, Check, CircleDot, Clock3, Copy, FolderOpen, HardDrive, Home as HomeIcon, LibraryBig, Menu, Orbit, Pencil, Plus, Shapes, Trash2, Upload, X, Zap, Search, Settings, Maximize2 } from 'lucide-react'
+import { Activity, ArrowLeft, ArrowRight, ArrowUpRight, Check, CircleDot, Clock3, Copy, FolderOpen, HardDrive, Home as HomeIcon, LibraryBig, Menu, Orbit, Pencil, Plus, Shapes, Trash2, Upload, X, Zap, Search, Settings, Maximize2 } from 'lucide-react'
+import { BrandMark } from './BrandMark'
+import { EmptyInstrument } from './EmptyInstrument'
 import { emptyExperiment, type Experiment } from './model'
 import { instantiate, templates, type TemplateId } from './templates'
 import { deleteExperiment, duplicateExperiment, importExperiment, listExperiments, loadExperiment, renameExperiment, saveAstronomy, saveElectrostatic, saveExtended, storageFor } from './repository'
@@ -122,7 +124,7 @@ function AppShell({page,entries,error,loading,children}:{page:Page;entries:Saved
     <button className={'sidebar-scrim'+(open?' open':'')} aria-label="关闭侧边栏" tabIndex={open?0:-1} onClick={()=>setOpen(false)}/>
     <aside id="app-sidebar" className={'app-sidebar'+(open?' open':'')} aria-label="实验导航" onClick={event=>{if((event.target as Element).closest('a'))setOpen(false)}}>
       <div className="sidebar-brand-row">
-        <a className="brand" href={appUrl('/')} aria-label="PhysicLab Studio 首页"><span className="brand-mark"><Atom size={23} strokeWidth={1.5} aria-hidden="true"/></span><span className="sidebar-brand-text">PhysicLab <span className="brand-studio">Studio</span></span></a>
+        <a className="brand" href={appUrl('/')} aria-label="PhysicLab Studio 首页"><span className="brand-mark"><BrandMark size={22}/></span><span className="sidebar-brand-text">PhysicLab <span className="brand-studio">Studio</span></span></a>
         <button className="icon sidebar-close" aria-label="关闭侧边栏" title="关闭侧边栏" onClick={()=>setOpen(false)}><X size={18}/></button>
       </div>
       <p className="sidebar-kicker">物理沙盒 · 本地实验库</p>
@@ -151,9 +153,9 @@ function AppShell({page,entries,error,loading,children}:{page:Page;entries:Saved
     <header className="mobile-topbar studio-topbar">
       <button className="icon mobile-menu" aria-label="打开侧边栏" title="打开侧边栏" aria-controls="app-sidebar" aria-expanded={open} onClick={()=>setOpen(true)}><Menu size={20}/></button>
       <button className="icon studio-collapse" aria-label={compact?'展开侧边栏':'收缩侧边栏'} title={compact?'展开侧边栏':'收缩侧边栏'} aria-controls="app-sidebar" aria-expanded={!compact} onClick={()=>setCompact(!compact)}><Menu size={18}/></button>
-      <a className="mobile-brand" href={appUrl('/')} aria-label="PhysicLab 首页"><Atom size={20} strokeWidth={1.5} aria-hidden="true"/><span>PhysicLab</span></a>
+      <a className="mobile-brand" href={appUrl('/')} aria-label="PhysicLab 首页"><BrandMark size={19}/><span>PhysicLab</span></a>
       <span className="studio-path">{moduleName}</span>
-      <span className="studio-save" role="status">{saveState}</span>
+      <span className="studio-save" role="status" data-state={saveState==='已保存到浏览器'?'saved':'local'}>{saveState}</span>
       <a className="icon" href={newLab+'#experiment-models-title'} aria-label="搜索实验模板" title="搜索实验模板"><Search size={18}/></a>
       {immersive&&<button className="button compact" aria-pressed={immersiveTools} onClick={()=>setImmersiveTools(!immersiveTools)}>参数面板</button>}
       {page!=='library'&&<button className="icon" aria-pressed={immersive} aria-label={immersive?'退出全局沉浸':'全局沉浸'} title={immersive?'退出全局沉浸':'全局沉浸'} onClick={()=>{setOpen(false);setSettings(false);setImmersiveTools(false);setImmersive(!immersive)}}><Maximize2 size={17}/></button>}
@@ -226,7 +228,7 @@ function Library({entries,unreadable,incomplete,error,setError,refresh,loading}:
     {error&&<div className="error-banner" role="alert">{error}</div>}
     {incomplete&&<p className="library-warning error-banner" role="status">部分实验存储暂时无法读取。可以继续使用已加载的实验。</p>}
     {unreadable.length>0&&<div className="library-warning error-banner" role="status"><span>{unreadable.length} 条记录无法打开，原始记录仍保留在此浏览器中。</span><button className="text-button" onClick={exportUnreadable}>导出原始记录</button></div>}
-    {loading?<p className="muted">正在加载实验…</p>:entries.length===0?<div className="empty-library"><FolderOpen size={26}/><strong>暂无保存的实验</strong><p>在实验台保存后，实验会显示在这里。</p><a className="button" href={newLab}>打开实验台 <ArrowRight size={15}/></a></div>:
+    {loading?<p className="muted">正在加载实验…</p>:entries.length===0?<div className="empty-library"><EmptyInstrument/><strong>暂无保存的实验</strong><p>在实验台保存后，实验会显示在这里。</p><a className="button" href={newLab}>打开实验台 <ArrowRight size={15}/></a></div>:
       !filtered.length?<p role="status" className="muted">没有符合搜索条件的实验。</p>:<ol className="ledger">{filtered.map((scene,index)=>{
         const domain=sceneDomain(scene)
         const DomainIcon=domains.find(item=>item.id===domain)?.icon??CircleDot
@@ -376,9 +378,9 @@ function Home() {
       </section>
       <section className="studio-home-section home-recent-section" id="recent" aria-labelledby="home-recent-title">
         <div className="studio-home-heading"><div><p className="home-section-kicker">本地实验库</p><h2 id="home-recent-title">继续最近的项目</h2></div><a href={appUrl('/experiments')}>打开实验库 <ArrowRight size={16}/></a></div>
-        {loading?<p>正在读取最近实验…</p>:entries.length?<ul className="studio-home-recent">{entries.slice(0,5).map(scene=><li key={scene.id}><a href={savedUrl(scene)}><span>{scene.title}</span><span>{dates.format(new Date(scene.updatedAt))}<ArrowUpRight size={15} aria-hidden="true"/></span></a></li>)}</ul>:<div className="home-recent-empty"><FolderOpen size={20} aria-hidden="true"/><p>在实验台保存项目后，可以从这里继续。</p><a href={appUrl('/experiments')}>管理本地实验 <ArrowRight size={15}/></a></div>}
+        {loading?<p>正在读取最近实验…</p>:entries.length?<ul className="studio-home-recent">{entries.slice(0,5).map(scene=><li key={scene.id}><a href={savedUrl(scene)}><span>{scene.title}</span><span>{dates.format(new Date(scene.updatedAt))}<ArrowUpRight size={15} aria-hidden="true"/></span></a></li>)}</ul>:<div className="home-recent-empty"><EmptyInstrument/><p>在实验台保存项目后，可以从这里继续。</p><a href={appUrl('/experiments')}>管理本地实验 <ArrowRight size={15}/></a></div>}
       </section>
-      <footer className="home-footer"><a href={appUrl('/')} className="home-footer-brand"><Atom size={18} aria-hidden="true"/>PhysicLab</a><span>实验保存在当前浏览器</span><a href={appUrl('/experiments')}>本地实验库</a></footer>
+      <footer className="home-footer"><a href={appUrl('/')} className="home-footer-brand"><BrandMark size={17}/>PhysicLab</a><span>实验保存在当前浏览器</span><a href={appUrl('/experiments')}>本地实验库</a></footer>
     </div>
   </SplashScreen>
 }
