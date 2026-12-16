@@ -126,18 +126,18 @@ function orbitSystem(ctx:CanvasRenderingContext2D,w:number,h:number,t:number,por
   glow(ctx,x,y,radius*.54,ice,.12+crossings*.24)
 }
 
-export function animateSpace(canvas: HTMLCanvasElement, atmosphere: HTMLDivElement) {
+export function animateSpace(canvas: HTMLCanvasElement, atmosphere: HTMLDivElement, home=false) {
   const ctx=canvas.getContext('2d')
   const reduced=matchMedia('(prefers-reduced-motion: reduce)')
   const quiet=()=>reduced.matches||document.documentElement.dataset.quiet==='true'
-  const stars=starField(115)
+  const stars=starField(home ? 250 : 115)
   let frame=0, previous=0, elapsed=0, width=0, height=0, lastPaint=-1
   let small=false,interval=0
   function resize() {
     width=canvas.clientWidth;height=canvas.clientHeight
     small=width/Math.max(height,1)<.8
     const lowPower=small||navigator.hardwareConcurrency<=4
-    interval=lowPower?32:0
+    interval=home ? 48 : lowPower ? 32 : 0
     const resolution=Math.min(devicePixelRatio,lowPower?1.25:1.6)
     canvas.width=Math.round(width*resolution);canvas.height=Math.round(height*resolution)
     ctx?.setTransform(resolution,0,0,resolution,0,0)
@@ -153,17 +153,18 @@ export function animateSpace(canvas: HTMLCanvasElement, atmosphere: HTMLDivEleme
     if(!ctx)return
     ctx.clearRect(0,0,w,h)
     const horizon=h*(small?.66:.65)
-    const count=small?57:stars.length
+    const count=small ? 86 : stars.length
     for(let i=0;i<count;i++) {
       const star=stars[i]
       const drift=Math.sin(t*tau/(60-30*star.depth)+star.phase)
       const x=(star.x+.009*star.depth*drift)*w,y=star.y*h*.80
       const alpha=(.28+.48*star.depth)*(.84+.15*Math.sin(t*tau/star.cycle+star.phase))
-      if(y>horizon+(.15*h)*(2*x/w-1)**2)continue
+      if(!home && y>horizon+(.15*h)*(2*x/w-1)**2)continue
       if(star.radius>1.15)glow(ctx,x,y,6,star.color,alpha*.42)
       ctx.beginPath();ctx.arc(x,y,star.radius,0,tau)
       ctx.fillStyle=rgba(star.color,alpha);ctx.fill()
     }
+    if(home)return
     if(canvas.parentElement?.classList.contains('launch-texture-failed'))nebula(ctx,w,h,t,small)
     sunrise(ctx,w,h,t,small)
     orbitSystem(ctx,w,h,t,small)
@@ -172,7 +173,7 @@ export function animateSpace(canvas: HTMLCanvasElement, atmosphere: HTMLDivEleme
     if(previous)elapsed+=Math.min(.064,(now-previous)/1000)
     previous=now
     if(now-lastPaint>=interval){paint();lastPaint=now}
-    frame=requestAnimationFrame(tick)
+    if (!home || elapsed < 4) frame=requestAnimationFrame(tick)
   }
   function sync() {
     cancelAnimationFrame(frame);previous=0;lastPaint=-1

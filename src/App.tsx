@@ -12,6 +12,7 @@ import { SceneDiagram } from './Viewport'
 import { appPath, appUrl } from './routes'
 import { domains, type Domain } from './domains'
 import { ExperimentChooser } from './ExperimentChooser'
+import { Diagram } from './splash/Diagram'
 import { SplashScreen } from './splash/SplashScreen'
 const Lab = lazy(() => import('./Lab').then(module => ({default:module.Lab})))
 const GeometryStudio = lazy(() => import('./GeometryStudio').then(module => ({default:module.GeometryStudio})))
@@ -119,6 +120,7 @@ function AppShell({page,entries,error,loading,children}:{page:Page;entries:Saved
     }
   },[open])
   return <div className="studio-shell" data-compact={compact} data-immersive={immersive} data-tools={immersiveTools} style={{'--studio-inspector':inspectorWidth+'px'} as CSSProperties}>
+    <a className="studio-skip" href="#app-content">跳到主要内容</a>
     <button className={'sidebar-scrim'+(open?' open':'')} aria-label="关闭侧边栏" tabIndex={open?0:-1} onClick={()=>setOpen(false)}/>
     <aside id="app-sidebar" className={'app-sidebar'+(open?' open':'')} aria-label="实验导航" onClick={event=>{if((event.target as Element).closest('a'))setOpen(false)}}>
       <div className="sidebar-brand-row">
@@ -144,7 +146,7 @@ function AppShell({page,entries,error,loading,children}:{page:Page;entries:Saved
             <ArrowUpRight size={13} aria-hidden="true"/>
           </a>)}</div>:<p className="sidebar-empty">保存实验后会出现在这里。</p>}
         </section>
-        <a className="sidebar-browse button compact" href={newLab}>浏览实验模板</a>
+        <a className="sidebar-browse button compact" href={newLab+'#experiment-models-title'}>浏览实验模板</a>
       </div>
       <div className="sidebar-footer"><HardDrive size={14} aria-hidden="true"/><span>数据保存在当前浏览器</span></div>
     </aside>
@@ -344,42 +346,70 @@ class ErrorBoundary extends Component<{children:ReactNode},{error:string}> {
   render() {return this.state.error?<main className="page-width library"><h1>无法打开 PhysicLab</h1><p role="alert">{this.state.error}</p><a className="button" href={appUrl('/')}>返回首页</a></main>:this.props.children}
 }
 function Home() {
-  const {entries,loading}=useLibrary()
+  const {entries,loading,error}=useLibrary()
+  const subjects=[
+    {...domains[0],url:'/lab?new=1&domain=mechanics',note:'运动、受力与碰撞'},
+    {...domains[1],url:'/lab?new=1&domain=electromagnetism&space=electric',note:'电荷、电场与电势'},
+    {...domains[2],url:'/lab?new=1&space=astronomy',note:'引力与行星轨道'},
+    {id:'geometry' as const,name:'几何工作室',url:'/geometry',note:'曲线与曲面建模'},
+  ]
   const featured=[
     {title:'三维自由接线',description:'摆放元件、连接端子，查看电压和电流。',href:extensionUrl('circuit-builder'),icon:Zap},
     {title:'光路与双缝干涉',description:'调整透镜和缝距，观察成像和干涉条纹。',href:extensionUrl('optics-builder'),icon:Shapes},
     {title:'三维太阳系',description:'旋转视角，观察行星轨道和引力相互作用。',href:appUrl('/lab?new=1&space=astronomy&spaceModel=solar'),icon:Orbit},
   ]
-  return <SplashScreen ready>
-    <div className="studio-home-body">
-      <section className="studio-home-section" id="domains" aria-labelledby="home-domains-title">
-        <div className="studio-home-heading"><div><p className="home-section-kicker">实验方向</p><h2 id="home-domains-title">从一个物理模型开始</h2></div><a href={newLab}>浏览实验模板 <ArrowRight size={16}/></a></div>
-        <div className="home-domain-grid">
-          {domains.map((domain,index)=>{
-            const href=appUrl(domain.id==='electromagnetism'?'/lab?new=1&domain=electromagnetism&space=electric':domain.id==='astrophysics'?'/lab?new=1&space=astronomy':'/lab?new=1&domain=mechanics')
-            return <a className="home-domain-card" key={domain.id} href={href} data-domain={domain.id}>
-              <div className="home-domain-top"><span className="home-domain-index">0{index+1}</span><domain.icon size={21} aria-hidden="true"/><ArrowUpRight size={17} aria-hidden="true"/></div>
-              <h3>{domain.name}</h3><p>{domain.description}</p>
-            </a>
-          })}
-          <a className="home-domain-card home-geometry-card" href={appUrl('/geometry')}>
-            <div className="home-domain-top"><span className="home-domain-index">04</span><Shapes size={21} aria-hidden="true"/><ArrowUpRight size={17} aria-hidden="true"/></div>
-            <h3>几何工作室</h3><p>绘制曲线和曲面，再将几何对象带入力学场景。</p>
+  return <SplashScreen ready subjects={
+    <section className="home-section" id="domains" aria-labelledby="home-domains-title">
+      <div className="home-heading">
+        <h2 id="home-domains-title">实验方向</h2>
+        <a href={newLab}>全部实验 <ArrowRight size={16} aria-hidden="true"/></a>
+      </div>
+      <div className="home-domain-grid">
+        {subjects.map(subject=><a key={subject.id} href={appUrl(subject.url)} data-domain={subject.id}>
+          <Diagram subject={subject.id}/>
+          <h3>{subject.name}</h3>
+          <p>{subject.note}</p>
+          <ArrowUpRight size={18} aria-hidden="true"/>
+        </a>)}
+      </div>
+    </section>
+  }>
+    <section className="home-section" id="featured" aria-labelledby="home-featured-title">
+      <div className="home-heading">
+        <h2 id="home-featured-title">精选实验</h2>
+        <a href={newLab+'#experiment-models-title'}>全部模板 <ArrowRight size={16} aria-hidden="true"/></a>
+      </div>
+      <div className="home-examples">
+        {featured.map(item=><a key={item.title} href={item.href}>
+          <item.icon size={23} aria-hidden="true"/>
+          <div><h3>{item.title}</h3><p>{item.description}</p></div>
+          <ArrowUpRight size={17} aria-hidden="true"/>
+        </a>)}
+      </div>
+    </section>
+    <section className="home-section" id="recent" aria-labelledby="home-recent-title">
+      <div className="home-heading">
+        <h2 id="home-recent-title">继续最近的项目</h2>
+        <a href={appUrl('/experiments')}>打开实验库 <ArrowRight size={16} aria-hidden="true"/></a>
+      </div>
+      {loading ? <p role="status">正在读取最近实验…</p> : error ? <p role="alert">{error}</p> :
+        entries.length ? <ul>{entries.slice(0,5).map(scene=><li key={scene.id}>
+          <a href={savedUrl(scene)}>
+            <span>{scene.title}</span>
+            <time dateTime={new Date(scene.updatedAt).toISOString()}>{dates.format(new Date(scene.updatedAt))}</time>
+            <ArrowUpRight size={16} aria-hidden="true"/>
           </a>
-        </div>
-      </section>
-      <section className="studio-home-section" aria-labelledby="home-featured-title">
-        <div className="studio-home-heading"><div><p className="home-section-kicker">更多工具</p><h2 id="home-featured-title">从现成实验进入工作区</h2></div><a href={newLab}>选择实验模板 <ArrowRight size={16}/></a></div>
-        <div className="studio-home-featured">{featured.map((item,index)=><a key={item.title} href={item.href}>
-          <span className="home-featured-index">0{index+1}</span><item.icon size={22} aria-hidden="true"/><strong>{item.title}</strong><span>{item.description}</span>
-        </a>)}</div>
-      </section>
-      <section className="studio-home-section home-recent-section" id="recent" aria-labelledby="home-recent-title">
-        <div className="studio-home-heading"><div><p className="home-section-kicker">本地实验库</p><h2 id="home-recent-title">继续最近的项目</h2></div><a href={appUrl('/experiments')}>打开实验库 <ArrowRight size={16}/></a></div>
-        {loading?<p>正在读取最近实验…</p>:entries.length?<ul className="studio-home-recent">{entries.slice(0,5).map(scene=><li key={scene.id}><a href={savedUrl(scene)}><span>{scene.title}</span><span>{dates.format(new Date(scene.updatedAt))}<ArrowUpRight size={15} aria-hidden="true"/></span></a></li>)}</ul>:<div className="home-recent-empty"><FolderOpen size={20} aria-hidden="true"/><p>在实验台保存项目后，可以从这里继续。</p><a href={appUrl('/experiments')}>管理本地实验 <ArrowRight size={15}/></a></div>}
-      </section>
-      <footer className="home-footer"><a href={appUrl('/')} className="home-footer-brand"><Atom size={18} aria-hidden="true"/>PhysicLab</a><span>实验保存在当前浏览器</span><a href={appUrl('/experiments')}>本地实验库</a></footer>
-    </div>
+        </li>)}</ul> :
+        <div className="home-empty">
+          <FolderOpen size={22} aria-hidden="true"/>
+          <p>在实验台保存项目后，可以从这里继续。</p>
+          <a href={newLab}><Plus size={16} aria-hidden="true"/>新建实验</a>
+        </div>}
+    </section>
+    <footer className="home-footer">
+      <a translate="no" href={appUrl('/')}><Atom size={20} aria-hidden="true"/>PhysicLab</a>
+      <span>实验保存在当前浏览器</span>
+    </footer>
   </SplashScreen>
 }
 function WorkspaceApp({page}:{page:Page}) {

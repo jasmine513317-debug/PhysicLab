@@ -1,5 +1,60 @@
 import { expect, test } from '@playwright/test'
 import { emptyExperiment } from '../src/model'
+
+test('keeps navigation and primary actions usable at 320px', async ({page}) => {
+  await page.setViewportSize({width:320,height:640})
+  await page.goto('/')
+  const menu = page.getByRole('button',{name:'打开导航'})
+  await menu.focus()
+  await page.keyboard.press('Enter')
+  await page.keyboard.press('Tab')
+  await expect(page.getByRole('link',{name:'实验方向'})).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(menu).toBeFocused()
+  await menu.click()
+  await page.getByRole('link',{name:'最近项目'}).click()
+  await expect(page).toHaveURL(/#recent$/)
+  await expect(menu).toHaveAttribute('aria-expanded','false')
+  const actions = page.locator('.home-hero-actions a')
+  const positions = await actions.evaluateAll(links => links.map(link => link.getBoundingClientRect().top))
+  expect(positions[0]).toBe(positions[1])
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(320)
+})
+
+test('uses a still orbit by default with reduced motion and allows playback', async ({page}) => {
+  await page.emulateMedia({reducedMotion:'reduce'})
+  await page.goto('/')
+  const play = page.getByRole('button',{name:'播放轨道演示'})
+  await play.click()
+  const canvas = page.getByRole('img',{name:/两颗卫星/})
+  const frame = () => canvas.evaluate((el:HTMLCanvasElement)=>el.toDataURL())
+  const first = await frame()
+  await expect.poll(frame).not.toBe(first)
+  await page.getByRole('button',{name:'暂停轨道演示'}).click()
+  await expect(play).toBeVisible()
+  const paused = await frame()
+  await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))))
+  expect(await frame()).toBe(paused)
+})
+
+test('opens the model list on touch screens and restores filters on reload', async ({browser}) => {
+  const page=await browser.newPage({viewport:{width:375,height:812},hasTouch:true})
+  try {
+    await page.goto('/')
+    await page.getByRole('link',{name:'浏览实验模板'}).tap()
+    const search=page.getByRole('searchbox',{name:'查找模型'})
+    await expect(search).toBeInViewport()
+    await expect(search).not.toBeFocused()
+    await search.fill('双黑洞')
+    await page.getByRole('combobox',{name:'模板难度'}).selectOption('进阶')
+    await expect(page).toHaveURL(/level=/)
+    await page.reload()
+    await expect(search).toHaveValue('双黑洞')
+    await expect(page.getByRole('combobox',{name:'模板难度'})).toHaveValue('进阶')
+    await expect(page.getByRole('link',{name:'双黑洞系统',exact:true})).toBeVisible()
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(375)
+  } finally { await page.close() }
+})
 test('keeps the cinematic scene as the home page after initialization',async({page})=>{
   await page.goto('/')
   await expect(page.getByRole('heading',{name:'交互式物理实验室',exact:true})).toBeVisible()
