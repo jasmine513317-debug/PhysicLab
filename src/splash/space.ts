@@ -130,7 +130,7 @@ export function animateSpace(canvas: HTMLCanvasElement, atmosphere: HTMLDivEleme
   const ctx=canvas.getContext('2d')
   const reduced=matchMedia('(prefers-reduced-motion: reduce)')
   const quiet=()=>reduced.matches||document.documentElement.dataset.quiet==='true'
-  const stars=starField(home ? 250 : 115)
+  const stars=starField(home ? 510 : 115)
   let frame=0, previous=0, elapsed=0, width=0, height=0, lastPaint=-1
   let small=false,interval=0
   function resize() {
@@ -153,7 +153,7 @@ export function animateSpace(canvas: HTMLCanvasElement, atmosphere: HTMLDivEleme
     if(!ctx)return
     ctx.clearRect(0,0,w,h)
     const horizon=h*(small?.66:.65)
-    const count=small ? 86 : stars.length
+    const count=small ? Math.min(135,stars.length) : stars.length
     for(let i=0;i<count;i++) {
       const star=stars[i]
       const drift=Math.sin(t*tau/(60-30*star.depth)+star.phase)

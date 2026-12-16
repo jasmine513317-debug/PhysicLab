@@ -169,9 +169,8 @@ export function GeometryStudio() {
   }}>
     <header className="page-mast">
       <div>
-        <p className="page-kicker"><span>PhysicLab</span><i aria-hidden="true"/><span>几何工作室</span></p>
         <h1>几何工作室</h1>
-        <p className="page-deck">绘制曲线、生成曲面，或把二维曲线转成力学碰撞轨道。</p>
+        <p className="page-deck">绘制曲线与曲面，或将二维曲线转为力学轨道。</p>
       </div>
       <dl className="page-meta">
         <div><dt>模式</dt><dd className="meta-text">{modeLabel}</dd></div>

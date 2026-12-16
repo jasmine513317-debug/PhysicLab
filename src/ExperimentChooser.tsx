@@ -1,6 +1,6 @@
 import { Diagram } from './splash/Diagram'
 import { useState, useEffect } from 'react'
-import { ArrowUpRight, Box } from 'lucide-react'
+import { ArrowUpRight } from 'lucide-react'
 import { appUrl } from './routes'
 import { domains, type Domain } from './domains'
 import { extensionUrl } from './extended-experiments'
@@ -57,16 +57,16 @@ export function ExperimentChooser({groups}:{groups:readonly {domain:Domain;items
           <ArrowUpRight size={19} aria-hidden="true"/>
         </a>
       )}
+      <a className="chooser-space-link" href={appUrl('/lab?new=1&space=astronomy')} aria-label="三维天体物理">
+        <Diagram subject="spatial"/>
+        <div><h2>三维天体物理</h2><p>在三维空间中模拟天体轨道。</p></div>
+        <ArrowUpRight size={19} aria-hidden="true"/>
+      </a>
     </div>
-    <a className="chooser-space-link" href={appUrl('/lab?new=1&space=astronomy')} aria-label="三维天体物理">
-      <Box size={26} aria-hidden="true"/>
-      <div><h2>三维天体物理</h2><p>在三维空间中模拟天体轨道。</p></div>
-      <ArrowUpRight size={19} aria-hidden="true"/>
-    </a>
 
     <section className="chooser-index" aria-labelledby="experiment-models-title">
       <div className="chooser-index-head">
-        <h2 id="experiment-models-title">全部实验</h2>
+        <h2 id="experiment-models-title">全部实验 <small aria-live="polite">{visible.reduce((total,group)=>total+group.items.length,0)} 个模型</small></h2>
         <div className="chooser-index-filters">
           <label className="chooser-search">查找模型<input type="search" name="q" autoComplete="off" autoFocus={location.hash==='#experiment-models-title' && matchMedia('(pointer: fine)').matches} value={query} onChange={e=>setQuery(e.target.value)} placeholder="例如浮力、滑轮、电路…"/></label>
           <label className="chooser-search">模板难度<select name="level" autoComplete="off" value={level} onChange={e=>setLevel(e.target.value)}><option value="">全部</option><option>基础</option><option>进阶</option></select></label>

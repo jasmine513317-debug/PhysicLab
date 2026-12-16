@@ -1,5 +1,5 @@
 import { Component, lazy, Suspense, useEffect, useRef, useState, type CSSProperties,type ReactNode } from 'react'
-import { Activity, ArrowLeft, ArrowRight, ArrowUpRight, Atom, Check, CircleDot, Clock3, Copy, FolderOpen, HardDrive, Home as HomeIcon, LibraryBig, Menu, Orbit, Pencil, Plus, Shapes, Trash2, Upload, X, Zap, Search, Settings, Maximize2 } from 'lucide-react'
+import { Activity, ArrowLeft, ArrowRight, ArrowUpRight, Check, CircleDot, Clock3, Copy, FolderOpen, HardDrive, Home as HomeIcon, LibraryBig, Menu, Orbit, Pencil, Plus, Shapes, Trash2, Upload, X, Zap, Search, Settings, Maximize2 } from 'lucide-react'
 import { emptyExperiment, type Experiment } from './model'
 import { instantiate, templates, type TemplateId } from './templates'
 import { deleteExperiment, duplicateExperiment, importExperiment, listExperiments, loadExperiment, renameExperiment, saveAstronomy, saveElectrostatic, saveExtended, storageFor } from './repository'
@@ -12,7 +12,7 @@ import { SceneDiagram } from './Viewport'
 import { appPath, appUrl } from './routes'
 import { domains, type Domain } from './domains'
 import { ExperimentChooser } from './ExperimentChooser'
-import { Diagram } from './splash/Diagram'
+import { Diagram, Insignia } from './splash/Diagram'
 import { SplashScreen } from './splash/SplashScreen'
 const Lab = lazy(() => import('./Lab').then(module => ({default:module.Lab})))
 const GeometryStudio = lazy(() => import('./GeometryStudio').then(module => ({default:module.GeometryStudio})))
@@ -77,6 +77,7 @@ const sidebarTemplateGroups:readonly {domain:Domain;items:readonly {title:string
   ]},
 ]
 function AppShell({page,entries,error,loading,children}:{page:Page;entries:SavedExperiment[];error:string;loading:boolean;children:ReactNode}) {
+  const view=page==='lab'&&new URLSearchParams(location.search).has('choose')?'chooser':page
   const [compact,setCompact]=useState(()=>matchMedia('(max-width: 1100px)').matches)
   const [immersive,setImmersive]=useState(false)
   const [immersiveTools,setImmersiveTools]=useState(false)
@@ -119,15 +120,15 @@ function AppShell({page,entries,error,loading,children}:{page:Page;entries:Saved
       window.removeEventListener('keydown',closeOnEscape)
     }
   },[open])
-  return <div className="studio-shell" data-compact={compact} data-immersive={immersive} data-tools={immersiveTools} style={{'--studio-inspector':inspectorWidth+'px'} as CSSProperties}>
+  return <div className="studio-shell" data-view={view} data-compact={compact} data-immersive={immersive} data-tools={immersiveTools} style={{'--studio-inspector':inspectorWidth+'px'} as CSSProperties}>
     <a className="studio-skip" href="#app-content">跳到主要内容</a>
     <button className={'sidebar-scrim'+(open?' open':'')} aria-label="关闭侧边栏" tabIndex={open?0:-1} onClick={()=>setOpen(false)}/>
     <aside id="app-sidebar" className={'app-sidebar'+(open?' open':'')} aria-label="实验导航" onClick={event=>{if((event.target as Element).closest('a'))setOpen(false)}}>
       <div className="sidebar-brand-row">
-        <a className="brand" href={appUrl('/')} aria-label="PhysicLab Studio 首页"><span className="brand-mark"><Atom size={23} strokeWidth={1.5} aria-hidden="true"/></span><span className="sidebar-brand-text">PhysicLab <span className="brand-studio">Studio</span></span></a>
+        <a className="brand" href={appUrl('/')} aria-label="PhysicLab Studio 首页"><Insignia/><span className="sidebar-brand-text" translate="no">PhysicLab</span></a>
         <button className="icon sidebar-close" aria-label="关闭侧边栏" title="关闭侧边栏" onClick={()=>setOpen(false)}><X size={18}/></button>
       </div>
-      <p className="sidebar-kicker">物理沙盒 · 本地实验库</p>
+
       <a className="button primary sidebar-new" href={newLab} aria-label="新建实验"><Plus size={17}/><span>新建实验</span></a>
       <nav className="sidebar-nav" aria-label="主导航">
         <span className="sidebar-nav-label" aria-hidden="true">工作区</span>
@@ -153,8 +154,8 @@ function AppShell({page,entries,error,loading,children}:{page:Page;entries:Saved
     <header className="mobile-topbar studio-topbar">
       <button className="icon mobile-menu" aria-label="打开侧边栏" title="打开侧边栏" aria-controls="app-sidebar" aria-expanded={open} onClick={()=>setOpen(true)}><Menu size={20}/></button>
       <button className="icon studio-collapse" aria-label={compact?'展开侧边栏':'收缩侧边栏'} title={compact?'展开侧边栏':'收缩侧边栏'} aria-controls="app-sidebar" aria-expanded={!compact} onClick={()=>setCompact(!compact)}><Menu size={18}/></button>
-      <a className="mobile-brand" href={appUrl('/')} aria-label="PhysicLab 首页"><Atom size={20} strokeWidth={1.5} aria-hidden="true"/><span>PhysicLab</span></a>
-      <span className="studio-path">{moduleName}</span>
+      <a className="mobile-brand" href={appUrl('/')} aria-label="PhysicLab 首页"><Insignia/><span translate="no">PhysicLab</span></a>
+      <span className="studio-path">{view==='chooser'?'实验目录':moduleName}</span>
       <span className="studio-save" role="status">{saveState}</span>
       <a className="icon" href={newLab+'#experiment-models-title'} aria-label="搜索实验模板" title="搜索实验模板"><Search size={18}/></a>
       {immersive&&<button className="button compact" aria-pressed={immersiveTools} onClick={()=>setImmersiveTools(!immersiveTools)}>参数面板</button>}
@@ -197,38 +198,38 @@ function Library({entries,unreadable,incomplete,error,setError,refresh,loading}:
     catch {setError('无法导出这些记录。原始记录仍保存在实验库中。')}
   }
   return <><div className="sheet-page"><main className="page-width library paper">
-    <a href={appUrl('/')} className="text-button library-back"><ArrowLeft size={15}/> 首页</a>
+
     <header className="page-mast">
       <div>
-        <p className="page-kicker"><span>PhysicLab</span><i aria-hidden="true"/><span>本地实验库</span></p>
         <h1>实验库</h1>
-        <p className="page-deck">打开和管理保存在当前浏览器中的实验。</p>
+        <p className="page-deck">打开已保存的场景，或从 JSON 文件导入实验。</p>
       </div>
-      <dl className="page-meta">
-        <div><dt>记录</dt><dd>{String(entries.length).padStart(2,'0')}</dd></div>
-        <div><dt>存储</dt><dd className="meta-text">当前浏览器</dd></div>
-      </dl>
+      <div className="library-stamp"><HardDrive size={18} aria-hidden="true"/>当前浏览器</div>
     </header>
     <div className="library-bar">
       <div className="library-bar-title"><h2>全部实验</h2><span>{loading?'读取中':entries.length?String(entries.length).padStart(2,'0')+' 条':'空'}</span></div>
       <div className="library-command">
-        <label className="button import-button"><Upload size={15}/> 导入实验<input type="file" accept=".json,application/json" aria-label="导入实验 JSON" disabled={busy} onChange={e=>{
+        <label className="button import-button"><Upload size={15} aria-hidden="true"/> 导入实验<input type="file" accept=".json,application/json" aria-label="导入实验 JSON" disabled={busy} onChange={e=>{
           const file=e.currentTarget.files?.[0]
           e.currentTarget.value=''
           if(file)void importScene(file)
         }}/></label>
-        <a href={newLab} className="button primary"><Plus size={17}/> 创建实验</a>
+        <a href={newLab} className="button primary"><Plus size={17} aria-hidden="true"/> 创建实验</a>
       </div>
     </div>
-    <div className="studio-filters">
-      <label>搜索实验<input type="search" value={query} onChange={e=>setQuery(e.target.value)} placeholder="按名称查找"/></label>
-      <label>领域<select value={domainFilter} onChange={e=>setDomainFilter(e.target.value)}><option value="">全部领域</option>{domains.map(d=><option key={d.id} value={d.id}>{d.name}</option>)}</select></label>
-      <label>排序<select value={order} onChange={e=>setOrder(e.target.value)}><option value="updated">最近更新</option><option value="name">按名称</option></select></label>
-    </div>
+    {entries.length>0&&<div className="studio-filters">
+      <label>搜索实验<input type="search" value={query} onChange={e=>setQuery(e.target.value)} placeholder="按名称查找…" name="title" autoComplete="off"/></label>
+      <label>领域<select name="subject" autoComplete="off" value={domainFilter} onChange={e=>setDomainFilter(e.target.value)}><option value="">全部领域</option>{domains.map(d=><option key={d.id} value={d.id}>{d.name}</option>)}</select></label>
+      <label>排序<select name="order" autoComplete="off" value={order} onChange={e=>setOrder(e.target.value)}><option value="updated">最近更新</option><option value="name">按名称</option></select></label>
+    </div>}
     {error&&<div className="error-banner" role="alert">{error}</div>}
     {incomplete&&<p className="library-warning error-banner" role="status">部分实验存储暂时无法读取。可以继续使用已加载的实验。</p>}
     {unreadable.length>0&&<div className="library-warning error-banner" role="status"><span>{unreadable.length} 条记录无法打开，原始记录仍保留在此浏览器中。</span><button className="text-button" onClick={exportUnreadable}>导出原始记录</button></div>}
-    {loading?<p className="muted">正在加载实验…</p>:entries.length===0?<div className="empty-library"><FolderOpen size={26}/><strong>暂无保存的实验</strong><p>在实验台保存后，实验会显示在这里。</p><a className="button" href={newLab}>打开实验台 <ArrowRight size={15}/></a></div>:
+    {loading?<p className="muted">正在加载实验…</p>:entries.length===0?<div className="empty-library">
+        <Diagram subject="mechanics"/>
+        <div><strong>暂无保存的实验</strong><p>在实验台点击“保存实验”，下次就能从这里继续。</p>
+        <a className="button" href={newLab}>打开实验台 <ArrowRight size={15} aria-hidden="true"/></a></div>
+      </div>:
       !filtered.length?<p role="status" className="muted">没有符合搜索条件的实验。</p>:<ol className="ledger">{filtered.map((scene,index)=>{
         const domain=sceneDomain(scene)
         const DomainIcon=domains.find(item=>item.id===domain)?.icon??CircleDot
@@ -374,6 +375,7 @@ function Home() {
       </div>
     </section>
   }>
+    <div className="home-index">
     <section className="home-section" id="featured" aria-labelledby="home-featured-title">
       <div className="home-heading">
         <h2 id="home-featured-title">精选实验</h2>
@@ -406,9 +408,11 @@ function Home() {
           <a href={newLab}><Plus size={16} aria-hidden="true"/>新建实验</a>
         </div>}
     </section>
+    </div>
     <footer className="home-footer">
-      <a translate="no" href={appUrl('/')}><Atom size={20} aria-hidden="true"/>PhysicLab</a>
+      <a translate="no" href={appUrl('/')}><Insignia/>PhysicLab</a>
       <span>实验保存在当前浏览器</span>
+      <a href="https://svs.gsfc.nasa.gov/4720/" target="_blank" rel="noreferrer">月面数据 · NASA / GSFC / ASU <ArrowUpRight size={14} aria-hidden="true"/></a>
     </footer>
   </SplashScreen>
 }

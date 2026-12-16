@@ -51,3 +51,7 @@
 @keyframes launch-arrive {from{opacity:0}to{opacity:1}}
 .launch-arrival {animation:launch-arrive .25s ease-out both}
 .launch-error {padding:24px;color:#f6faff}
+
+.launch-transition:not(.launch-home) .launch-space { filter: grayscale(1) sepia(.23); }
+.launch-transition:not(.launch-home) .launch-brand p { color: #ece7de; letter-spacing: .16em; }
+.launch-transition:not(.launch-home) .launch-progress { background: var(--accent); box-shadow: none; }

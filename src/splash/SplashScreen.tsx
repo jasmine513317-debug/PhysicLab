@@ -1,4 +1,4 @@
-import { Atom } from 'lucide-react'
+import { Insignia } from './Diagram'
 import { useEffect, useRef, useState,type ReactNode } from 'react'
 import { animateSpace } from './space'
 import planet from './planet.jpg'
@@ -31,8 +31,8 @@ export function SplashScreen({ completed=0, leaving=false, storageUnavailable=fa
           <img className="launch-planet" width="1536" height="1024" src={planet} alt="" onError={()=>setPlanetFailed(true)}/>}
         <canvas className="launch-canvas" ref={canvas}/>
       </div>
-      {ready?<><HomeHeader/>{subjects}</>:<div className="launch-brand">
-        <div className="launch-wordmark"><Atom aria-hidden="true" strokeWidth={1.5}/><span>PhysicLab</span></div>
+      {ready?<HomeHeader/>:<div className="launch-brand">
+        <div className="launch-wordmark"><Insignia/><span>PhysicLab</span></div>
         <p>让想法，成为实验。</p>
       </div>}
       {!ready?
@@ -40,6 +40,7 @@ export function SplashScreen({ completed=0, leaving=false, storageUnavailable=fa
         aria-valuenow={completed} aria-valuetext={completed+' / '+startupSteps.length+' 启动阶段结束'+(storageUnavailable?'，实验存储暂不可用':'')}>
         <div className="launch-progress" style={{transform: `scaleX(${completed / startupSteps.length})`}}/>
       </div>:null}
+      {subjects}
     </section>
     {children}
   </main>

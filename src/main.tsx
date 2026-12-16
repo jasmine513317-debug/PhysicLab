@@ -6,6 +6,7 @@ import './styles.css'
 import './console.css'
 import './studio.css'
 import './visual-refresh.css'
+import './edition.css'
 import { Startup } from './splash/Startup'
 
 try {document.documentElement.dataset.quiet=String(localStorage.getItem('physiclab:reduced-motion')==='true')} catch {/* optional preference */}

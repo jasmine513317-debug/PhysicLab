@@ -178,6 +178,14 @@ export function SpatialCanvas({engine,camera,setCamera,cameraDrag,selected,selec
       }
       ctx!.stroke()
     }
+    const placed:{x:number;y:number;right:number}[]=[]
+    function annotation(text:string,x:number,y:number) {
+      if (!celestial) { ctx!.fillText(text,x,y);return }
+      const right=x+ctx!.measureText(text).width+5
+      if(placed.some(t=>t.right>=x&&right>=t.x&&Math.abs(t.y-y)<17))return
+      ctx!.fillText(text,x,y)
+      placed.push({x,y,right})
+    }
     function arrow(origin:Vec3,vector:Vec3,factor:number,color:string,label:string) {
       const end=add(origin,multiply(vector,factor)),p=project(origin),tip=project(end)
       if(!p||!tip||Math.hypot(p.x-tip.x,p.y-tip.y)<1)return
@@ -186,7 +194,7 @@ export function SpatialCanvas({engine,camera,setCamera,cameraDrag,selected,selec
       ctx!.beginPath();ctx!.moveTo(tip.x,tip.y)
       for(const angle of [-.48,.48])ctx!.lineTo(tip.x-8*Math.cos(theta+angle),tip.y-8*Math.sin(theta+angle))
       ctx!.closePath();ctx!.fillStyle=color;ctx!.fill()
-      if(label)ctx!.fillText(label,tip.x+4,tip.y-4)
+      if(label)annotation(label,tip.x+4,tip.y-4)
     }
     const origin=moveAxis&&preview?preview:axisOrigin
     const grid=celestial?10**Math.floor(Math.log10(camera.distance/4)):camera.distance/6,range=celestial?camera.distance*2:grid*6
@@ -299,17 +307,17 @@ export function SpatialCanvas({engine,camera,setCamera,cameraDrag,selected,selec
       const labelDistance=celestial?.18:1
       const end=add(origin,axis),at=project(add(origin,multiply(axis,labelDistance)))
       segment(origin,end,'#a1a1a7')
-      if(at){ctx.fillStyle='#dfdfe3';ctx.fillText(name,at.x+3,at.y-3)}
+      if(at){ctx.fillStyle='#dfdfe3';annotation(name,at.x+3,at.y-3)}
       if(celestial) {
         const start=add(origin,multiply(axis,-1)),negative=project(add(origin,multiply(axis,-labelDistance)))
         const tick=project(add(origin,multiply(axis,grid/range)))
         segment(start,origin,'#7b88a3',[4,4])
-        if(negative)ctx.fillText('−'+name,negative.x+3,negative.y)
-        if(tick)ctx.fillText(grid.toExponential(0)+' m',tick.x+2,tick.y-4)
+        if(negative)annotation('−'+name,negative.x+3,negative.y)
+        if(tick)annotation(grid.toExponential(0)+' m',tick.x+2,tick.y-4)
       }
     }
     const zero=showAxes&&celestial&&project(origin)
-    if(zero)ctx.fillText('O',zero.x+3,zero.y+12)
+    if(zero)annotation('O',zero.x+3,zero.y+12)
     function trajectory(samples:SpatialSample[]|undefined,color:string,dash:number[]=[],markTime=false) {
       if(!samples||samples.length<2)return
       ctx!.strokeStyle=color;ctx!.setLineDash(dash);ctx!.beginPath()
@@ -353,6 +361,7 @@ export function SpatialCanvas({engine,camera,setCamera,cameraDrag,selected,selec
         curve(ray,'#a5dcff')
       }
     }
+    const captions: {x:number;y:number;name:string;selected:boolean}[]=[]
     const positions=new Map(engine.bodies.map(body=>[body.id,body.position]))
     for(const spring of engine.scene.springs??[])segment(positions.get(spring.a)!,positions.get(spring.b)!,'#d3bf91',[4,3])
     for(const joint of engine.scene.pivots??[]) {
@@ -445,15 +454,50 @@ export function SpatialCanvas({engine,camera,setCamera,cameraDrag,selected,selec
         const marker=add(body.position,rotateSpatialVector([body.radius,0,0],body.orientation))
         segment(body.position,marker,'#252528')
       }
-      if(vectors)arrow(position,body.velocity,(celestial?camera.distance/(8*Math.max(1,length(body.velocity))):.2)*(vectorView?.scales['m/s']??1),'#9ab8db','v '+length(body.velocity).toPrecision(3)+' m/s')
+      if(vectors)arrow(position,body.velocity,(celestial?camera.distance/(8*Math.max(1,length(body.velocity))):.2)*(vectorView?.scales['m/s']??1),'#9ab8db',celestial&&body.id!==selected&&ordered.length>4?'':'v '+length(body.velocity).toPrecision(3)+' m/s')
       if(vectorView?.kinds.length)for(const {style:[name,unit,factor,color],value} of vectorsAt(engine,body,vectorView.kinds)) {
         const label=vectorView.labels==='none'?'':vectorView.labels==='name'?name:vectorView.labels==='size'
           ?name+' '+length(value).toPrecision(3)+' '+unit:name+' ('+value.map(n=>n.toPrecision(3)).join(', ')+') '+unit
         const drawScale=celestial?camera.distance/(10*length(value)):factor
         arrow(position,value,drawScale*(vectorView.scales[unit]??1),color,body.id===selected?label:'')
       }
-      if(body.id===selected||celestial&&showGrid){ctx.fillStyle='#f5f5f5';ctx.fillText(body.name,p.x+radius+6,p.y+5)}
+      if(body.id===selected||celestial&&showGrid)captions.push({x:p.x+radius+6,y:p.y+5,name:body.name,selected:body.id===selected})
     }
+    // Resolve dense clusters in screen space without moving bodies or hit targets.
+    ctx.save()
+    for(const tag of captions.sort((a,b)=>Number(b.selected)-Number(a.selected))) {
+      const {x,y,name}=tag
+      if(x<0||x>width||y<0||y>height)continue
+      const textWidth=ctx.measureText(name).width+6
+      let position:{x:number;y:number;right:number}|undefined
+      for(const dy of [0,-20,20,-40,40,-60,60,-80,80,-100,100]) {
+        const top=y+dy
+        if(top<13||top>=height)continue
+        for(const left of [x,x-textWidth-16,x+35,x-textWidth-50]) {
+          const right=left+textWidth
+          if(left<1||right>width||placed.some(t=>t.right>=left&&right>=t.x&&Math.abs(top-t.y)<17))continue
+          position={x:left,y:top,right}
+          break
+        }
+        if(position)break
+      }
+      if(!position)continue
+      placed.push(position)
+      if(position.y!==y||position.x!==x) {
+        ctx.strokeStyle='#b7c2ca88'
+        ctx.lineWidth=1
+        ctx.beginPath()
+        ctx.moveTo(x-6,y-5)
+        ctx.lineTo(position.x<x?position.right-4:position.x-2,position.y-5)
+        ctx.stroke()
+      }
+      ctx.lineWidth=3
+      ctx.strokeStyle='#11161fe0'
+      ctx.strokeText(name,position.x,position.y)
+      ctx.fillStyle=tag.selected?'#ffca83':'#f5f5f5'
+      ctx.fillText(name,position.x,position.y)
+    }
+    ctx.restore()
     const contact=celestial&&engine.contactEvents.at(-1)
     if(contact&&engine.time-contact.time<engine.stepSeconds*24) {
       const at=project(contact.position)
