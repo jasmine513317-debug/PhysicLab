@@ -63,6 +63,8 @@ export function AnalysisPanel({scene,results,selected,select,baseline,setBaselin
   const data=(body&&results.get(body.id))||[]
   const start=range.start===''?-Infinity:Number(range.start)
   const end=range.end===''?Infinity:Number(range.end)
+  const negativeTime=(range.start!==''&&start<0)||end<0
+  const rangeError=negativeTime?'时间不能为负数':start>end?'起点不能晚于终点':''
   const inRange=(sample:{time:number})=>sample.time>=start&&sample.time<=end
   const samples=range.start||range.end?data.filter(inRange):data
   const events=interventions?.filter(event=>event.bodyId===body?.id&&inRange(event))??[]
@@ -136,10 +138,10 @@ export function AnalysisPanel({scene,results,selected,select,baseline,setBaselin
       }}
     />}
     <div className="analysis-heading"><div className="panel-title"><Activity size={16}/> 数据分析</div><div className="analysis-actions">
-      <button className="button compact subtle" aria-label="设为基准" title={viewingSystem?'选择单个物体以设置基准':undefined} disabled={replay||viewingSystem||!body||samples.length<2} onClick={()=>{setBaseline({scene,body:body!,samples:samples.slice()});setTab('Compare');setCollapsed(false)}}><Pin size={14}/><span>设为基准</span></button>
-      <button className="button compact" aria-label={viewingMomentum?'导出动量 CSV':'导出 CSV'} disabled={viewingMomentum?!momentum.length:!samples.length} onClick={exportCsv}><Download size={14}/><span>{viewingMomentum?'导出动量 CSV':'导出 CSV'}</span></button>
+      <button className="button compact subtle" aria-label="设为基准" title={viewingSystem?'选择单个物体以设置基准':'设为基准'} disabled={!!rangeError||replay||viewingSystem||!body||samples.length<2} onClick={()=>{setBaseline({scene,body:body!,samples:samples.slice()});setTab('Compare');setCollapsed(false)}}><Pin size={14}/><span>设为基准</span></button>
+      <button className="button compact" aria-label={viewingMomentum?'导出动量 CSV':'导出 CSV'} title={viewingMomentum?'导出动量 CSV':'导出 CSV'} disabled={!!rangeError||(viewingMomentum?!momentum.length:!samples.length)} onClick={exportCsv}><Download size={14}/><span>{viewingMomentum?'导出动量 CSV':'导出 CSV'}</span></button>
       <button className="icon" aria-label={full?'恢复分析尺寸':'全屏查看分析'} title={full?'恢复分析尺寸':'全屏查看分析'} onClick={()=>{setFull(!full);setCollapsed(false)}}>{full?<Minimize2 size={16}/>:<Maximize2 size={16}/>}</button>
-      <button className="icon analysis-collapse" aria-label={collapsed?'展开分析面板':'收起分析面板'} onClick={()=>{setCollapsed(!collapsed);setFull(false)}}>{collapsed?<ChevronsUp size={16}/>:<ChevronsDown size={16}/>}</button>
+      <button className="icon analysis-collapse" title={collapsed?'展开分析面板':'收起分析面板'} aria-label={collapsed?'展开分析面板':'收起分析面板'} onClick={()=>{setCollapsed(!collapsed);setFull(false)}}>{collapsed?<ChevronsUp size={16}/>:<ChevronsDown size={16}/>}</button>
       {onClose&&<button className="icon" aria-label="关闭分析面板" title="关闭分析面板" onClick={onClose}><X size={16}/></button>}
     </div></div>
     {!collapsed&&<>
@@ -150,8 +152,11 @@ export function AnalysisPanel({scene,results,selected,select,baseline,setBaselin
         if(e.target.value)select(e.target.value)
       }}>{viewingMomentum&&body&&<option value="">全体动态物体</option>}{!body&&<option value="">没有动态物体</option>}{bodies.map(b=><option key={b.id} value={b.id}>{b.name}</option>)}</select></div>
       <div className="analysis-range">
-        <label>起点 (s) <input aria-label="分析起点时间" type="number" min="0" step="any" value={range.start} onChange={e=>setRange({...range,start:e.target.value})}/></label>
-        <label>终点 (s) <input aria-label="分析终点时间" type="number" min="0" step="any" value={range.end} onChange={e=>setRange({...range,end:e.target.value})}/></label>
+        <label>起点 (s) <input aria-label="分析起点时间" name="analysis-start" autoComplete="off" aria-invalid={!!rangeError} aria-describedby={rangeError?"range-alert":undefined} type="number" min="0" step="any" value={range.start} onChange={e=>setRange({...range,start:e.target.value})}/></label>
+        <label>终点 (s) <input aria-label="分析终点时间" name="analysis-end" autoComplete="off" aria-invalid={!!rangeError} aria-describedby={rangeError?"range-alert":undefined} type="number" min="0" step="any" value={range.end} onChange={e=>setRange({...range,end:e.target.value})}/></label>
+        {(range.start||range.end)&&<button className="range-reset" onClick={()=>setRange({start:'',end:''})}>全部时间</button>}
+        {rangeError?<span id="range-alert" role="alert">{rangeError}</span>:
+          (range.start||range.end)&&data.length>1&&!samples.length&&!viewingSystem&&<span role="status">这段时间没有采样数据</span>}
         {events.length>0&&<details><summary>干预 {events.length} 次</summary><ul>{events.map((event,i)=><li key={i}>{event.time.toFixed(3)} s · {{
           continuous:'持续力调整',timed:'定时力设置',impulse:'瞬时冲量',velocity:'人工覆盖速度',
         }[event.input.kind]} <button type="button" className="text-button" onClick={()=>{focusSample({time:event.time});setTab('Variables')}}>查看此干预的样本</button></li>)}</ul></details>}

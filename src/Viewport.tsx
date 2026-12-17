@@ -185,6 +185,7 @@ function local(point:Point,position:Point,angle:number) {
 }
 
 interface ViewportProps {
+  startDrop:()=>void
   scene:Experiment
   active:boolean
   camera:Camera
@@ -244,6 +245,22 @@ export function Viewport(props:ViewportProps) {
   const [erasePreview,setErasePreview]=useState<EraseResult>()
   const isReplay=Boolean(props.replay)
   const [displayMenu,setDisplayMenu]=useState(false)
+  useEffect(()=>{
+    if(!displayMenu)return
+    function outside(event:PointerEvent) {
+      if(event.target instanceof Element&&!event.target.closest('.view-menu,[aria-label="显示选项"]'))setDisplayMenu(false)
+    }
+    function close(event:KeyboardEvent) {
+      if(event.key==='Escape') {
+        setDisplayMenu(false)
+        document.querySelector<HTMLElement>('[aria-label="显示选项"]')?.focus()
+        event.preventDefault()
+      }
+    }
+    document.addEventListener('pointerdown',outside)
+    document.addEventListener('keydown',close)
+    return ()=>{document.removeEventListener('pointerdown',outside);document.removeEventListener('keydown',close)}
+  },[displayMenu])
   const [originEditing,setOriginEditing]=useState(false)
   const [originPreview,setOriginPreview]=useState<Coordinates>()
   const [originTarget,setOriginTarget]=useState('')
@@ -1084,7 +1101,21 @@ export function Viewport(props:ViewportProps) {
     {snapLabel&&<div className="snap-hint" role="status"><Magnet size={14}/> 松手贴合 {snapLabel}</div>}
     {ropeConnectCandidate&&<button type="button" className="rope-connect-hint" onPointerDown={e=>e.stopPropagation()} onClick={()=>connectRopeEndpoint(ropeConnectCandidate)}><Waves size={15}/>连接绳端</button>}
     {ropeAngle!==undefined&&<output className="rope-angle-hint" role="status" aria-label="绳子与竖直方向夹角">相对竖直向下 <strong>{ropeAngle.toFixed(1)}°</strong></output>}
-    {scene.bodies.length===0&&tool==='select'&&<div className="canvas-empty"><PenLine size={25} aria-hidden="true"/><strong>当前场景为空</strong><span>选择“绘制”勾勒形状，或从“添加物体”放入小球。</span></div>}
+    {!isReplay&&scene.bodies.length===0&&tool==='select'&&!originEditing&&!display.editVelocity&&!display.editForce&&<div className="canvas-empty">
+      <svg className="drop-sketch" viewBox="0 0 156 70" fill="none" aria-hidden="true">
+        <path d="M8 58H148M15 62H141" stroke="#828e99"/>
+        <path d="M40 12V50Q69 -12 98 50Q113 22 128 50" stroke="currentColor" strokeWidth="1.6" strokeDasharray="3 4"/>
+        <circle cx="40" cy="12" r="8" fill="currentColor"/><circle cx="40" cy="50" r="8" stroke="currentColor"/>
+        <circle cx="98" cy="50" r="8" stroke="currentColor" opacity=".65"/>
+        <circle cx="128" cy="50" r="8" stroke="currentColor" opacity=".4"/>
+      </svg>
+      <strong>当前场景为空</strong>
+      <span>放入小球和地面，或自行绘制物体</span>
+      <div className="start-tools">
+        <button className="button primary" onClick={props.startDrop}><Plus size={16}/>搭建落球实验</button>
+        <button className="button" onClick={()=>props.setTool('draw')}><PenLine size={16}/>自由绘制</button>
+      </div>
+    </div>}
   </section>
 }
 

@@ -1,3 +1,4 @@
+import { ControlRail } from './ControlRail'
 import { useEffect, useId, useState, type ReactNode } from 'react'
 import { Check, Crosshair, Download, Hand, Minus, MousePointer2, Plus, RotateCcw, Save, Trash2 } from 'lucide-react'
 import { ElectrostaticCanvas, type ElectricTool } from './ElectrostaticCanvas'
@@ -141,13 +142,13 @@ function ElectrostaticEditor({initial,initiallySaved,updateSavedAddress}:{initia
       </dl>
     </header>
     <div className="lab-command">
-      <nav className="electric-presets rail" aria-label="静电实验模板">
+      <nav className="electric-presets rail" aria-label="静电实验模板"><ControlRail label="切换模板">
         <span className="rail-label" aria-hidden="true">模板</span>
         {electrostaticTemplates.map(template=><a className="button compact" key={template.id} href={appUrl('/lab?domain=electromagnetism&preset='+template.id)}>{template.title}</a>)}
         {extendedTemplates.filter(template=>template.domain==='electromagnetism').map(template=><a className="button compact" key={template.id} href={extensionUrl(template.id)}>{template.title}</a>)}
         <a className="button compact" href={particleTemplateUrl('accelerator')}>静电粒子加速器</a>
         <a className="button compact" href={appUrl('/lab?domain=electromagnetism&new=1')}><Plus size={14}/> 空白静电实验</a>
-      </nav>
+      </ControlRail></nav>
       <div className="electric-actions">
         <button className="button compact" onClick={()=>downloadText(scene.title,'json','application/json',JSON.stringify(scene,null,2))}><Download size={15}/> 导出场景 JSON</button>
         <button className="button compact primary" disabled={saving} onClick={()=>void save()}>{saved===scene?<Check size={15}/>:<Save size={15}/>} {saving?'保存中…':saved===scene?'已保存':'保存实验'}</button>

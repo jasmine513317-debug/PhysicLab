@@ -1,0 +1,197 @@
+/* 2D instrument bar */
+.studio-shell .lab-top {
+  background:#191c1e;
+  border-bottom:1px solid #393e42;
+  gap:8px;
+  padding-inline:10px;
+}
+.studio-shell .lab-top::after {display:none}
+.studio-shell .lab-name .crumb {font-size:11px;color:#b6bebe;letter-spacing:.08em}
+.studio-shell .lab-name input {font-size:17px;line-height:1.35;letter-spacing:0}
+.studio-shell .lab-top .button.compact {font-size:12px;gap:5px}
+.studio-shell .lab-top .run-buttons {gap:5px}
+.studio-shell .run-buttons .run {font-size:14px}
+.studio-shell .lab-top[data-running=true] .run {background:#9be4c8;color:#14271e;border-color:#9be4c8}
+.studio-shell .lab-top button[aria-expanded=true] {color:var(--selected-ink);background:var(--selected-bg);border-color:var(--selected-border)}
+.lab-actions-secondary button[aria-label="环境"] span,.direct-panels {display:none}
+.studio-shell .lab-actions-secondary button[aria-label="属性"] {border-left:1px solid var(--line-strong);margin-left:3px}
+.studio-shell .workbench-more {top:100%;left:auto;right:6px;width:min(360px,calc(100% - 12px));max-height:55dvh;overflow:auto}
+.studio-shell .workbench-more>div {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));width:100%}
+.studio-shell .workbench-more button:is(.button,.icon) {min-height:44px;width:100%;gap:5px;font:500 13px var(--font-sans)}
+.studio-shell .workbench-more .icon:not([aria-label="环境"])::after {content:attr(aria-label)}
+.studio-shell .workbench-more>.icon.framed {width:auto;padding:0 8px}
+.studio-shell .workbench-more .speed {height:44px}
+.studio-shell .workbench-more .speed select {font-size:14px}
+.studio-shell .help-panel {z-index:18;top:64px}
+.studio-shell .help-panel p {font-size:13px;line-height:1.8}
+.studio-shell .experiment-menu {max-height:min(68dvh,540px);overscroll-behavior:contain}
+.studio-shell .experiment-menu :is(a,button) {font-size:13px;min-height:36px}
+.studio-shell .lab .toast {pointer-events:none;width:max-content;max-width:calc(100% - 32px);font-size:13px;border-left:3px solid #93d9c1}
+.studio-shell .select-hint {top:56px;font-size:12px;color:#adb9c4}
+.studio-shell .canvas-empty {gap:9px;padding-block:0}
+.studio-shell .canvas-empty::before {width:min(640px,100%);height:360px;background:radial-gradient(closest-side,#0c121c 25%,#0c121cc4 64%,transparent)}
+.studio-shell .canvas-empty svg {padding:0;border:0;width:16px;height:16px;color:inherit}
+.studio-shell .canvas-empty .drop-sketch {width:156px;height:70px;color:var(--accent);margin-bottom:5px}
+.studio-shell .canvas-empty strong {font-size:23px;letter-spacing:.03em}
+.studio-shell .canvas-empty span {color:#bac4ce;font-size:14px}
+.start-tools {display:flex;gap:10px;margin-top:10px;pointer-events:auto}
+.studio-shell .start-tools .button {min-height:44px;padding-inline:15px;gap:7px;font-size:14px}
+.studio-shell .status-bar {background:#13171b;color:#c3cdd4;font-size:12px}
+.studio-shell .status-time {font-size:13px;color:var(--text)}
+.studio-shell .status-bar .trail-clear {font-size:12px;min-height:28px}
+.focus-body {display:flex;align-items:center;gap:7px;padding:5px 9px;min-width:0;background:transparent;border:none;color:#afdbc9;font-size:12px}
+.focus-body span {max-width:150px;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.focus-body:hover {background:#20342e}
+.studio-shell .work-center .tools {background:#1b1f22;gap:12px}
+.studio-shell .tools .tool {min-height:46px;gap:4px}
+.studio-shell .tools .tool span {font-size:12px}
+.studio-shell .tools .tool svg {width:19px;height:19px}
+.studio-shell .tools .tool-strip {gap:5px}
+.studio-shell .tools .tool-strip .tool[title^="连接工具箱"] {width:74px}
+.studio-shell .tools .tool-context select {min-height:36px;font-size:13px}
+.studio-shell .tools .context-hint {font-size:12px}
+.studio-shell .lab .inspector-wrap {border-color:#4a5156;box-shadow:0 12px 36px #0006;border-radius:8px}
+.studio-shell .lab .inspector-content {min-width:0;border:0;margin:0;overscroll-behavior:contain}
+.studio-shell .lab .panel-title {min-height:44px;font-size:14px;background:#272d30}
+.studio-shell .lab .inspector-tabs button {font-size:13px;min-height:38px}
+.studio-shell .lab .inspector-tabs button[aria-pressed=true] {box-shadow:inset 0 -2px var(--accent)}
+.studio-shell .inspector-content .prop-group h3 {color:#ffd2a1;font-size:13px;letter-spacing:.03em}
+.studio-shell .inspector-content :is(.field label,select,textarea,.numeric input) {font-size:13px}
+.studio-shell .inspector-content .numeric input {min-height:32px;font-variant-numeric:tabular-nums}
+.studio-shell .inspector-content .numeric input[readonly] {background:#191c1f;color:#c5d3dc}
+.studio-shell .lab .analysis-panel {background:#191e22}
+.studio-shell .lab .analysis-panel :is(select,button,.muted) {font-size:12px}
+@media(min-width:901px) and (max-width:1360px) {
+  .studio-shell .lab-top {row-gap:3px}
+  .studio-shell .lab-top .run-buttons {background:#141719;border-top:1px solid var(--line);margin-inline:-10px;padding-top:4px}
+}
+@media(max-width:900px) {
+  .studio-shell .lab-top {row-gap:2px}
+  .studio-shell .lab-actions .save {width:44px;padding:0}
+  .studio-shell .lab-actions .save span {display:none}
+  .studio-shell .lab-top .direct-panels {display:flex;align-items:center;gap:3px;border-left:1px solid var(--line-strong);padding-left:7px;margin-left:4px}
+  .studio-shell .lab-top :is(.button,.icon) {min-height:44px}
+  .studio-shell .lab-top .icon {min-width:44px}
+  .studio-shell .lab-top .button.compact {font-size:13px}
+  .studio-shell .lab .help-panel {top:5px;max-height:calc(100% - 10px)}
+  .studio-shell .work-center .tools {gap:5px}
+  .studio-shell .lab .status-bar {min-height:42px;font-size:11px;padding-inline:7px}
+  .studio-shell .status-bar>span {padding-inline:7px}
+  .studio-shell .lab .status-time {font-size:12px}
+  .studio-shell .focus-body {max-width:100px;min-height:40px}
+  .studio-shell .tools .tool-context select {min-height:44px}
+  .studio-shell .tools .context-hint {display:none}
+  .studio-shell .select-hint {top:65px;font-size:11px;line-height:1.5}
+  .studio-shell .experiment-menu :is(a,button) {min-height:44px}
+  .studio-shell .lab .inspector-content :is(.numeric input,select) {min-height:40px}
+  .studio-shell .lab .inspector-tabs button {min-height:44px}
+}
+@media(max-width:720px) {
+  .studio-shell .lab-top {grid-template-rows:46px 44px}
+  .studio-shell .lab-top .button.run {min-width:72px}
+  .studio-shell .run-buttons .direct-panels button {padding-inline:8px}
+  .studio-shell .lab .tools .tool-strip {gap:2px;flex:1 1 0;min-width:0}
+  .studio-shell .lab .tools .tool-rule {display:none}
+  .studio-shell .lab .tools .tool-strip .tool {width:auto;padding-inline:0}
+  .studio-shell .lab .tools .tool-display {flex:.44 1 0}
+  .studio-shell .lab .tools .tool-strip .tool {flex:1;min-width:42px}
+  .studio-shell .lab .tools .tool-strip .tool[title^="连接工具箱"] {flex:1.5;min-width:64px}
+  .studio-shell .tools .tool-context:has([aria-label="添加几何体或表面"]) select {flex:1}
+  .studio-shell .lab .toast {top:calc(var(--mobile-bar-height,54px) + 106px);bottom:auto}
+  .studio-shell .start-tools .button {padding-inline:11px;font-size:13px}
+}
+@media(max-width:370px) {
+  .studio-shell .lab-top .direct-panels svg,.focus-body span {display:none}
+  .studio-shell .lab-top .run-buttons {gap:3px}
+  .studio-shell .tools .tool span {font-size:11px}
+}
+@media(max-height:700px) and (max-width:720px) {
+  .studio-shell .canvas-empty .drop-sketch {display:none}
+  .studio-shell .canvas-empty {gap:4px}
+}
+@media(max-height:550px) {
+  .studio-shell .canvas-empty :is(.drop-sketch,span) {display:none}
+  .studio-shell .canvas-empty {gap:1px}
+  .studio-shell .canvas-empty strong {font-size:15px}
+  .studio-shell .lab .toast {top:auto;bottom:68px}
+}
+@media(min-width:680px) and (max-width:900px) and (max-height:500px) {
+  .studio-shell .lab-top {grid-template-columns:minmax(0,1fr) auto auto;grid-template-rows:46px;min-height:54px}
+  .studio-shell .lab-top .run-buttons {grid-area:1/2}
+  .studio-shell .lab-top .lab-actions {grid-area:1/3}
+  .studio-shell .lab-top .lab-identity .back {display:none}
+}
+
+.studio-shell .parameter-links {display:flex;gap:4px;padding:0 12px 7px;border-bottom:1px solid var(--line)}
+.studio-shell .parameter-links button,.studio-shell .range-reset {
+  flex:auto;color:#e2e6e9;font-size:12px;background:#2a3035;border:1px solid #424b52;border-radius:4px;min-height:32px
+}
+.studio-shell :is(.parameter-links button,.range-reset):hover {background:var(--selected-bg);color:var(--selected-ink)}
+.studio-shell .inspector-content h3 {scroll-margin-top:10px}
+.studio-shell .inspector-content .object-title {margin-block:5px}
+.studio-shell .inspector-content .prop-group {padding-top:8px;margin-top:10px}
+.studio-shell .range-reset {flex:none;padding-inline:7px}
+.studio-shell .analysis-range [role=alert] {color:#ffb6a0}
+.studio-shell .analysis-range [aria-invalid=true] {border-color:#ffab92}
+@media(max-width:900px) {
+  .studio-shell .parameter-links button,.studio-shell .range-reset {min-height:40px}
+  .studio-shell .analysis-range input {width:4.4em}
+}
+@media(max-height:470px) {
+  .studio-shell .parameter-links {display:none}
+}
+/* Short, scrollable rows keep templates and camera controls reachable. */
+.control-rail {display:flex;align-items:center;min-width:0;width:100%;gap:4px}
+.control-track {overflow-x:auto;scrollbar-width:none;min-width:0;flex:1;overscroll-behavior-inline:contain}
+.control-track>div {width:max-content;display:flex;align-items:center;gap:7px;padding:3px;white-space:nowrap}
+.control-track>div>* {flex:none}
+.studio-shell .control-rail .rail-step {
+  display:grid;place-items:center;flex:none;width:34px;height:36px;color:#ffd3a5;
+  background:#2c3032;border:1px solid #51585a;border-radius:5px
+}
+.studio-shell .rail-step:disabled {opacity:.45}
+.studio-shell .rail-step:hover:enabled {background:var(--selected-bg);border-color:var(--selected-border)}
+.studio-shell .spatial-view .spatial-camera {overflow:visible;flex-wrap:nowrap;padding:0}
+.studio-shell .spatial-controls {min-width:0;overflow:visible;padding:4px 9px;border-color:#41484d}
+.studio-shell .spatial-controls>.control-rail {flex:1}
+.studio-shell header.spatial-controls strong {flex:0 1 auto;min-width:110px;overflow:hidden;text-overflow:ellipsis}
+.studio-shell header.spatial-controls .primary {min-width:78px}
+.studio-shell header.spatial-controls .control-rail {border-left:1px solid var(--line-strong);padding-left:8px;min-width:280px}
+.studio-shell .spatial-controls :is(.button,select),.studio-shell .spatial-camera :is(.button,select) {font-size:13px;min-height:36px}
+.studio-shell .spatial-status {font-size:12px;font-variant-numeric:tabular-nums}
+.studio-shell .lab-command {gap:8px;padding:6px;background:transparent}
+.studio-shell .lab-command .rail {min-width:0;flex:1;margin:0;padding:0;overflow:visible}
+.studio-shell .lab-command .control-track .button {min-height:36px;font-size:13px}
+.studio-shell :is(.astronomy-lab,.electric-lab) .page-mast {padding-bottom:12px;margin-bottom:6px}
+.studio-shell :is(.astronomy-lab,.electric-lab) .page-mast h1 {font-size:clamp(22px,2vw,32px);letter-spacing:0}
+.studio-shell :is(.astronomy-lab,.electric-lab) .page-deck {font-size:14px;color:#c0c7c8;line-height:1.6}
+.studio-shell :is(.astronomy-lab,.electric-lab) .page-meta dt {font-size:12px}
+.studio-shell :is(.astronomy-lab,.electric-lab) .page-meta dd.meta-text {font-size:14px}
+.studio-shell :is(.builder-actions,.astronomy-actions,.electric-actions) {align-items:center}
+.studio-shell :is(.builder-actions,.astronomy-name) label {white-space:nowrap}
+.studio-shell :is(.astronomy-sidebar,.electric-sidebar,.builder-settings) h2 {font-size:15px;color:#ffd3a5}
+.studio-shell :is(.astronomy-sidebar,.electric-sidebar,.builder-settings) label {font-size:13px}
+@media(max-width:900px) {
+  .studio-shell header.spatial-controls {display:flex;flex-wrap:wrap;gap:4px}
+  .studio-shell header.spatial-controls strong {flex:1;min-width:0;font-size:13px;padding-inline:4px;white-space:normal;overflow-wrap:anywhere;line-height:1.4;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+  .studio-shell header.spatial-controls .control-rail {flex:1 0 100%;padding:0;border:0;min-width:0}
+  .studio-shell .spatial-controls :is(.button,.icon,select),.studio-shell .spatial-camera :is(.button,select),
+  .studio-shell .lab-command .control-track .button {min-height:44px}
+  .studio-shell .control-rail .rail-step {width:44px;height:44px}
+  .studio-shell :is(.astronomy-lab,.electric-lab) .page-meta {display:none}
+  .studio-shell .lab-command {padding-inline:0;gap:4px}
+  .studio-shell .lab-command .rail {flex:1 0 100%}
+  .studio-shell .lab-command :is(.astronomy-actions,.electric-actions) {width:100%}
+  .studio-shell .lab-command :is(.astronomy-actions,.electric-actions) .button {flex:1;min-height:44px}
+  .studio-shell :is(.astronomy-lab,.electric-lab) .page-mast {padding-bottom:7px;margin-bottom:0}
+  .studio-shell :is(.astronomy-lab,.electric-lab) .page-kicker {display:none}
+  .studio-shell .lab .spatial-status {font-size:11px}
+  .studio-shell :is(.astronomy-toolbar,.electric-toolbar,.apparatus-tools) :is(.button,.icon) {min-height:44px}
+  .studio-shell :is(.astronomy-toolbar,.electric-toolbar,.apparatus-tools) .icon {min-width:44px}
+}
+@media(max-height:510px) {
+  .studio-shell header.spatial-controls {flex-wrap:nowrap}
+  .studio-shell header.spatial-controls .control-rail {flex:1;min-width:170px}
+  .studio-shell .spatial-controls {min-height:39px;padding-block:0}
+  .studio-shell .spatial-controls :is(.button,.icon,select,.rail-step) {min-height:34px;height:34px}
+}

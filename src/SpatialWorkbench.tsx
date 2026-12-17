@@ -1,3 +1,4 @@
+import { ControlRail } from './ControlRail'
 import { appendCelestial,celestialUnits,orbitInclination,spatialElectricModels,spatialPreset,withOrbitInclination } from './spatialTemplates'
 import { hallVoltage } from './extended-physics'
 import { dcReadings } from './dcCircuit'
@@ -442,12 +443,13 @@ export default function SpatialWorkbench({source,physics,active,astronomy=false,
     <header className="spatial-controls">
       {astronomy||electromagnetism?<a className="button compact" href={appUrl('/lab?new=1&choose=1')}><ArrowLeft size={16}/> 实验方向</a>:
         <button className="button compact" onClick={()=>{setPaused(true);exit()}}><ArrowLeft size={16}/> 返回 2D</button>}
-      <strong>{engine.scene.title}</strong>
+      <strong title={engine.scene.title}>{engine.scene.title}</strong>
       {!dc&&<>
         <button className="button compact primary" disabled={engine.modelEnded} onClick={()=>{setPaused(!paused);setGridChoice(undefined);setAxesChoice(undefined)}}>{paused?<Play size={15}/>:<Pause size={15}/>} {paused?'运行':'暂停'}</button>
         <button className="icon" title="三维单步" aria-label="三维单步" disabled={!paused||engine.modelEnded} onClick={step}><StepForward size={16}/></button>
         <button className="icon" title="重置三维实验" aria-label="重置三维实验" onClick={()=>replace(engine.scene)}><RotateCcw size={16}/></button>
       </>}
+      <ControlRail label="三维编辑工具">
       <button className="icon" aria-label="撤销三维编辑" title="撤销三维编辑" disabled={!edits.current.undo.length} onClick={()=>restoreEdit('undo')}><Undo2 size={16}/></button>
       <button className="icon" aria-label="重做三维编辑" title="重做三维编辑" disabled={!edits.current.redo.length} onClick={()=>restoreEdit('redo')}><Redo2 size={16}/></button>
       {!dc&&<label>速度 <select aria-label="三维播放速度" value={speed} onChange={e=>setSpeed(+e.target.value)}>{[.25,.5,1,2,4].map(value=><option key={value} value={value}>{value}×</option>)}</select></label>}
@@ -457,6 +459,7 @@ export default function SpatialWorkbench({source,physics,active,astronomy=false,
         <button type="button" className="button compact" onClick={()=>setPanel(panel==='body'?'none':'body')}>属性</button>
         <button type="button" className="button compact" aria-expanded={dataOpen} onClick={()=>setDataOpen(!dataOpen)}>分析</button>
       </>}
+      </ControlRail>
     </header>
     {error&&<p className="error-banner spatial-message" role="alert">{error}</p>}
     {message&&<p className="spatial-message" role="status">{message}</p>}
@@ -484,7 +487,7 @@ export default function SpatialWorkbench({source,physics,active,astronomy=false,
           } catch(error) {setError(error instanceof Error?error.message:String(error))}
         }}:undefined}
         showMagnetic={fields.magnetic} trailColor={trace.color} trailAlpha={trace.alpha} timeMarkers={trace.markers} history={trail==='history'||trail==='both'}/>
-      <div className="spatial-camera">
+      <div className="spatial-camera"><ControlRail label="相机工具">
         <select aria-label="三维画布拖动方式" title="空白处拖动，右键旋转，中键平移" value={cameraDrag} onChange={e=>setCameraDrag(e.target.value as SpatialCameraDrag)}>
           <option value="pan">拖动平移</option><option value="rotate">拖动旋转</option>
         </select>
@@ -513,7 +516,7 @@ export default function SpatialWorkbench({source,physics,active,astronomy=false,
           {([['w','前进','↑'],['a','左移','←'],['s','后退','↓'],['d','右移','→']] as const).map(([key,label,icon])=>
             <button className="button compact" key={key} aria-label={label} title={label} onClick={()=>setCamera(moveFirstPerson(camera,key))}>{icon}</button>)}
         </div>}
-      </div>
+      </ControlRail></div>
       {panel!=='none'&&<aside className="spatial-properties" aria-label={panel==='settings'?(dc?'电路设置':'三维环境'):panel==='model'?'空间自由建模':'三维属性'}>
         {panel==='settings'?<>
           {dc&&<fieldset className="spatial-intervention">
@@ -764,7 +767,7 @@ export default function SpatialWorkbench({source,physics,active,astronomy=false,
         <br/><button type="button" className="button compact" onClick={()=>{focusSample({time:event.time});setDataOpen(true)}}>查看此碰撞的样本</button>
       </p>)}
     </DataDock>}
-    <footer className="spatial-controls">
+    <footer className="spatial-controls"><ControlRail label="空间搭建工具">
       {electromagnetism&&<a className="button compact" href={extensionUrl('circuit-builder')}>自由接线</a>}
       {astronomy?<select aria-label="添加天体模型" disabled={Boolean(special)} value="" onChange={e=>{if(e.target.value)addCelestial(e.target.value)}}>
         <option value="">添加天体</option>{[...celestialUnits,...celestialAssets].map(unit=><option key={unit.id} value={unit.id}>{unit.name}</option>)}
@@ -837,7 +840,7 @@ export default function SpatialWorkbench({source,physics,active,astronomy=false,
         }
         catch {setError('请选择有效的三维场景 JSON。')}
       }}/>
-    </footer>
+    </ControlRail></footer>
     {!dc&&<DataDock title="三维实验数据" preferenceKey="spatial" open={dataOpen} onToggle={setDataOpen} unmountOnClose>
       {engine.scene.celestial&&!special&&<><CelestialDiagnostics engine={engine} body={body}/><CelestialPhenomena key={body?.id} engine={engine} body={body}/></>}
       <SpatialData engine={engine} settings={analysisView} onSettings={setAnalysisView} focusSample={focusedSample}/>

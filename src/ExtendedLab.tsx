@@ -1,3 +1,4 @@
+import { ControlRail } from './ControlRail'
 import { useEffect, useId, useMemo, useState } from 'react'
 import { runFixedSolver } from './simulation'
 import { ExperimentData,type Variable } from './ExperimentData'
@@ -305,13 +306,13 @@ function Editor({initial,initiallySaved,active,updateSavedAddress}:{initial:Stan
       </dl>
     </header>
     <div className="lab-command">
-      <nav className="astronomy-presets rail" aria-label="同领域实验">
+      <nav className="astronomy-presets rail" aria-label="同领域实验"><ControlRail label="切换模板">
         <span className="rail-label" aria-hidden="true">同领域</span>
         <a className="button compact" href={appUrl(domainHome[0])}>{domainHome[1]}</a>
         {extendedTemplates.filter(item=>item.id!==scene.extension&&(staticLens?item.id==='optics-builder':item.domain===scene.domain&&item.id!=='thin-lens'&&item.id!=='optics-builder')).map(item=><a key={item.id} className="button compact" href={extensionUrl(item.id)}>{item.title}</a>)}
         {scene.domain==='electromagnetism'&&particleTemplates.map(([id,label])=><a key={id} className="button compact" href={particleTemplateUrl(id)}>{label}</a>)}
         {scene.domain==='electromagnetism'&&<a className="button compact" href={appUrl('/lab?template=charged-spring')}>带电弹簧振子</a>}
-      </nav>
+      </ControlRail></nav>
       <div className="astronomy-actions">
         <button className="button compact" onClick={()=>downloadText(scene.title,'json','application/json',JSON.stringify(scene,null,2))}><Download size={15}/> 导出场景 JSON</button>
         <button className="button compact primary" disabled={saving} onClick={()=>void save()}><Save size={15}/> {saving?'保存中…':saved===scene?'已保存':'保存实验'}</button>

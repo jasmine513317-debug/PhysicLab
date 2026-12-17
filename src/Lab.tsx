@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
-import { Activity, ArrowLeft, Box, Check, ChevronDown, CircleHelp, Clock3, Download, FolderOpen, Gauge, Globe2, History, Maximize2, Minimize2, MoreHorizontal, Pause, Play, Plus, Redo2, RotateCcw, Save, StepForward, Undo2, X } from 'lucide-react'
+import { Activity, ArrowLeft, Box, Check, ChevronDown, CircleHelp, Clock3, Download, FolderOpen, Gauge, Globe2, History, LocateFixed, Maximize2, Minimize2, MoreHorizontal, Pause, Play, Plus, Redo2, RotateCcw, Save, StepForward, Undo2, X } from 'lucide-react'
 import { body, decodeExperiment, type Camera, type Experiment, type Point } from './model'
 import { Physics } from './physics'
 import { Tools, Viewport, type Primitive, type Tool } from './Viewport'
@@ -49,7 +49,7 @@ export function Lab({initial,initiallySaved,active,spaceAstronomy=false,spaceEle
   const [spatialBase,setSpatialBase]=useState<{scene:Experiment;physics:Physics}>()
   const [camera,setCamera]=useState(()=>initiallySaved?initial.camera:fit(initial.camera))
   const [engine,setEngine]=useState(()=>new Physics(initial))
-  const [selected,select]=useState(initial.bodies.find(b=>b.type==='dynamic')?.id??'')
+  const [selected,setSelected]=useState(initial.bodies.find(b=>b.type==='dynamic')?.id??'')
   const [tool,setTool]=useState<Tool>('select')
   const [drawShape,setDrawShape]=useState<DrawnShape>('circle')
   const [connectionTool,setConnectionTool]=useState<ConnectionTool>('spring')
@@ -63,6 +63,10 @@ export function Lab({initial,initiallySaved,active,spaceAstronomy=false,spaceEle
   const [running,setRunning]=useState(false)
   const [panel,setPanel]=useState<'none'|'properties'>('none')
   const [propertyTab,setPropertyTab]=useState<'object'|'world'>('object')
+  function select(id:string) {
+    if(id!==selected)setPropertyTab('object')
+    setSelected(id)
+  }
   const [analysisOpen,setAnalysisOpen]=useState(false)
   const [analysisView,setAnalysisView]=useState<DataView>()
   const [immersive,setImmersive]=useState(false)
@@ -211,12 +215,37 @@ export function Lab({initial,initiallySaved,active,spaceAstronomy=false,spaceEle
     setAnglePreview({id,from,to,start:performance.now()})
     return true
   }
+  function startDrop() {
+    if(current.current.bodies.length)return
+    const {x,y}=camera
+    const viewport=benchRef.current?.querySelector('.viewport')
+    const scale=viewport?Math.min(camera.scale,Math.max(5,viewport.clientHeight/5),Math.max(5,viewport.clientWidth/6)):camera.scale
+    const ball=body('小球',{kind:'circle',radius:.32},x,y+1.25,{restitution:.65})
+    const floor=body('地面',{kind:'surface',width:5,height:.02},x,y-1.25,{surfaceLine:true})
+    if(change({bodies:[ball,floor],camera:{...camera,scale}})) {
+      select(ball.id)
+      setNotice('小球和地面已放好，点「运行」开始。')
+    }
+  }
   function addPrimitive(kind:Primitive) {
-    const {x,y}=liveCamera.current
+    const {x,y}=camera
     const created=kind==='circle'?body('圆形刚体',{kind:'circle',radius:.4},x,y)
       :kind==='rectangle'?body('矩形刚体',{kind:'rectangle',width:1,height:.65},x,y)
       :body(kind==='floor'?'地面':'斜面',{kind:'surface',width:5,height:.02},x,y-1,{angle:kind==='ramp'?-.32:0,surfaceLine:true})
-    if(change({bodies:[...current.current.bodies,created]}))select(created.id)
+    const existing=current.current.bodies
+    const base=created.name
+    for(let n=2;existing.some(b=>b.name===created.name);n++)created.name=base+' '+n
+    // Prefer alternating slots around the view centre, leaving contact resolution to the solver.
+    const surface=created.type==='static'
+    for(let slot=0;slot<13;slot++) {
+      const offset=Math.ceil(slot/2)*(slot%2?1:-1)
+      const position={x:x+(surface?0:offset*1.25),y:surface?y-1+offset*.75:y}
+      if(existing.every(b=>Math.hypot(b.position.x-position.x,b.position.y-position.y)>(surface ? .55 : .95))) {
+        created.position=position
+        break
+      }
+    }
+    if(change({bodies:[...existing,created]}))select(created.id)
   }
   useEffect(()=>{
     if(!active||spatial) {
@@ -327,6 +356,7 @@ export function Lab({initial,initiallySaved,active,spaceAstronomy=false,spaceEle
     } catch(e){setError(errorText(e))}
   }
   function toggleRun() {
+    if(notice.startsWith('小球和地面'))setNotice('')
     setRunning(!running)
     showTime(engine.time)
   }
@@ -338,6 +368,7 @@ export function Lab({initial,initiallySaved,active,spaceAstronomy=false,spaceEle
   const live=engine.bodies.get(selected)
   const isReplay=Boolean(replay)
   const replayTime=replay?.tracks[0][1][replayIndex].time
+  const replaySample=replayTracks?.get(selected)?.[replayIndex]
   const hasReplay=Boolean(recentReplay||savedReplay||(time>0&&engine.samples.size))
   const velocity=live?.getLinearVelocity()
   const status=isReplay?'回放中':running?'运行中':time>0?'已暂停':'编辑模式'
@@ -349,7 +380,7 @@ export function Lab({initial,initiallySaved,active,spaceAstronomy=false,spaceEle
   }
   function snapshotPlanar():PlanarBranch {
     const timeline=activeEngine.current.timeline()
-    return {scene:{...current.current,camera:liveCamera.current},timeline:{...timeline,events:[...timeline.events]},display,analysis:analysisView}
+    return {scene:{...current.current,camera},timeline:{...timeline,events:[...timeline.events]},display,analysis:analysisView}
   }
   function restorePlanar(branch:PlanarBranch,asCopy:boolean) {
     const next=asCopy?{...branch.scene,id:crypto.randomUUID()}:branch.scene
@@ -379,22 +410,45 @@ export function Lab({initial,initiallySaved,active,spaceAstronomy=false,spaceEle
     if(tools) observer.observe(tools)
     return ()=>{observer.disconnect();host.style.removeProperty('--lab-footer')}
   },[])
+  useEffect(()=>{
+    if(!active||spatial)return
+    function dismiss(event:PointerEvent) {
+      if(!(event.target instanceof Element))return
+      if(!event.target.closest('.experiment-menu,[aria-label="打开实验菜单"]'))setMenu(false)
+      if(!event.target.closest('.workbench-more,.mobile-more'))setMoreOpen(false)
+      if(!event.target.closest('.help-panel,[aria-label="实验台帮助"]'))setHelp(false)
+    }
+    function escape(event:KeyboardEvent) {
+      if(event.key!=='Escape'||event.isComposing||event.defaultPrevented)return
+      if(menu||moreOpen||help){
+        event.preventDefault()
+        document.querySelector<HTMLElement>(menu?'[aria-label="打开实验菜单"]':moreOpen||matchMedia('(max-width:900px)').matches?'.mobile-more':'button[aria-label="实验台帮助"]')?.focus()
+        setMenu(false);setMoreOpen(false);setHelp(false)
+      }
+    }
+    document.addEventListener('pointerdown',dismiss)
+    document.addEventListener('keydown',escape)
+    return ()=>{document.removeEventListener('pointerdown',dismiss);document.removeEventListener('keydown',escape)}
+  },[active,spatial,menu,moreOpen,help])
+  function openPanel(tab:'object'|'world') {
+    setPropertyTab(tab);setPanel('properties');setMoreOpen(false)
+  }
+  const properties=<button className="button compact" aria-label="属性" title="物体属性" aria-expanded={panel==='properties'&&propertyTab==='object'} onClick={()=>openPanel('object')}><Box size={16}/>属性</button>
+  const analysis=<button className="button compact" aria-label="分析" title="数据分析" aria-expanded={analysisOpen} aria-controls="analysis-panel" onClick={()=>{setPanel('none');setAnalysisOpen(true);setMoreOpen(false)}}><Activity size={16}/>分析</button>
   const secondaryActions=<>
     <button className="button compact" aria-label="切换到三维工作台" title="三维工作台预览" disabled={isReplay} onClick={enterSpatial}>3D</button>
     <button className="button compact" aria-pressed={modelView} disabled={isReplay} onClick={()=>{setModelView(!modelView);setMoreOpen(false)}}>{modelView?'返回绘制':'立体观察'}</button>
     <button className="icon" aria-label="撤销" title="撤销编辑（Ctrl / ⌘ + Z）" disabled={isReplay||!editHistory.current.undo.length} onClick={()=>restoreEdit('undo')}><Undo2 size={17}/></button>
     <button className="icon" aria-label="重做" title="重做编辑（Ctrl + Y 或 Ctrl / ⌘ + Shift + Z）" disabled={isReplay||!editHistory.current.redo.length} onClick={()=>restoreEdit('redo')}><Redo2 size={17}/></button>
-    <button className="button compact" aria-label="属性" title="物体属性" onClick={()=>{setPropertyTab('object');setPanel('properties');setMoreOpen(false)}}><Box size={14}/>属性</button>
-    <button className="icon" aria-label="环境" title="环境设置" onClick={()=>{setPropertyTab('world');setPanel('properties');setMoreOpen(false)}}><Globe2 size={17}/></button>
-    <button className="button compact" aria-label="分析" title="数据分析" aria-expanded={analysisOpen} aria-controls="analysis-panel" onClick={()=>{setAnalysisOpen(true);setMoreOpen(false)}}><Activity size={15}/>分析</button>
-    <button className="icon" aria-label={immersive?'退出沉浸模式':'进入沉浸模式'} title={immersive?'退出沉浸模式':'进入沉浸模式'} aria-pressed={immersive} onClick={()=>setImmersive(value=>!value)}>{immersive?<Minimize2 size={17}/>:<Maximize2 size={17}/>}</button>
+    <button className="icon" aria-label="环境" title="环境设置" aria-expanded={panel==='properties'&&propertyTab==='world'} onClick={()=>openPanel('world')}><Globe2 size={17}/><span>环境</span></button>
+    <button className="icon" aria-label={immersive?'退出沉浸模式':'进入沉浸模式'} title={immersive?'退出沉浸模式':'进入沉浸模式'} aria-pressed={immersive} onClick={()=>{setImmersive(value=>!value);setMoreOpen(false)}}>{immersive?<Minimize2 size={17}/>:<Maximize2 size={17}/>}</button>
     <button className="icon" aria-label="实验台帮助" title="实验台帮助" onClick={()=>{setHelp(!help);setMoreOpen(false)}}><CircleHelp size={19}/></button>
   </>
   return <><main className="lab" data-domain="mechanics" hidden={spatial}>
-    <div className="lab-top">
+    <div className="lab-top" data-running={running}>
       <div className="lab-identity">
         <a className="icon back" href={appUrl('/')} aria-label="返回首页" title="返回首页"><ArrowLeft size={17}/></a>
-        <div className="lab-name"><div className="crumb">实验台</div><input aria-label="实验标题" maxLength={100} value={title} disabled={isReplay} onChange={e=>setTitle(e.target.value)}
+        <div className="lab-name"><div className="crumb">二维力学</div><input aria-label="实验标题" name="experiment-title" autoComplete="off" maxLength={100} value={title} disabled={isReplay} onChange={e=>setTitle(e.target.value)}
           onBlur={()=>{if(title!==scene.title&&!change({title}))setTitle(scene.title)}} onKeyDown={e=>{if(e.key==='Enter')e.currentTarget.blur()}}/></div>
         <button className="icon" aria-label="打开实验菜单" title="实验菜单" aria-expanded={menu} onClick={()=>setMenu(!menu)}><ChevronDown size={16}/></button>
         {menu&&<div className="experiment-menu">
@@ -417,18 +471,19 @@ export function Lab({initial,initiallySaved,active,spaceAstronomy=false,spaceEle
             {Array.from(new Set([0.25,0.5,1,2,4,scene.environment.speed])).sort((a,b)=>a-b).map(v=><option key={v} value={v}>{v}×</option>)}
           </select></label>
         </div>
+        <div className="direct-panels">{properties}{analysis}</div>
       </div>
-      <div className="lab-actions"><div className="lab-actions-secondary">{secondaryActions}</div>
+      <div className="lab-actions"><div className="lab-actions-secondary">{secondaryActions}{properties}{analysis}</div>
         <button className="button save" disabled={saving||isReplay} aria-label="保存实验" title={saving?'正在保存实验':saved?'实验已保存':'保存实验'} onClick={()=>void save()}>{saved?<Check size={16}/>:<Save size={16}/>}<span>{saving?'保存中…':saved?'已保存':'保存实验'}</span></button>
         <button className="icon mobile-more" aria-label="更多" title="更多工作台控制" aria-expanded={moreOpen} aria-controls="workbench-more" onClick={()=>setMoreOpen(!moreOpen)}><MoreHorizontal size={20}/></button>
       </div>
-    </div>
     {moreOpen&&<div className="workbench-more" id="workbench-more" aria-label="更多工作台控制"><div>{secondaryActions}</div>
       <button className="icon framed" aria-label="历史回放" title="历史回放" disabled={!hasReplay||isReplay} onClick={()=>{openReplay();setMoreOpen(false)}}><History size={17}/></button>
       <label className="speed"><Gauge size={15}/><select aria-label="播放速度" disabled={isReplay} value={scene.environment.speed} onChange={e=>change({environment:{...scene.environment,speed:+e.target.value}})}>
         {Array.from(new Set([0.25,0.5,1,2,4,scene.environment.speed])).sort((a,b)=>a-b).map(v=><option key={v} value={v}>{v}×</option>)}
       </select></label>
     </div>}
+    </div>
     {help&&<section className="help-panel" aria-label="实验台帮助"><div><h2>实验台操作</h2><button className="icon" aria-label="关闭帮助" title="关闭帮助" onClick={()=>setHelp(false)}><X size={16}/></button></div>
       <p>打开「绘制」，从「图形」选择刚体、线段、光滑曲线或圆弧轨道，在画布上拖出范围。线段可作地面或斜面。</p>
       <p>橡皮提供“按笔画擦除”和“按拖动擦除”两种方式，可切换小、中、大号并选择是否擦完自动回到绘制。选择工具中左键拖动物体移动、拖空白平移；双击打开属性，单击物体显示缩放手柄，拖动圆形手柄旋转。</p>
@@ -439,14 +494,14 @@ export function Lab({initial,initiallySaved,active,spaceAstronomy=false,spaceEle
       <p>接触力按求解器上一物理步的接触冲量除以步长估算。斜抛理论轨迹采用恒定重力、忽略空气阻力。</p>
     </section>}
     {error&&<div className="lab-message error-banner" role="alert">{error}<button className="icon" aria-label="关闭错误提示" title="关闭错误提示" onClick={()=>setError('')}><X size={15}/></button></div>}
-    {notice&&<div className="lab-message toast" role="status"><Check size={16}/>{notice}</div>}
+    {notice&&<div className="lab-message toast" role="status" aria-live="polite"><Check size={16}/>{notice}</div>}
     <div className={'workbench'+(immersive?' immersive':'')} ref={benchRef}>
       <div className="work-center">
         {modelView&&!isReplay?<ApparatusViewport model={planarModel({...scene,camera},engine,trailSince,display.trails)} label="经典力学三维模型"/>:
-        <Viewport scene={replay?.scene??scene} active={active&&!spatial} camera={camera} setCamera={setCamera} physics={engine} resetCamera={()=>setCamera(fit((replay?.scene??scene).camera))} tool={tool} setTool={setTool} selected={selected} running={running} pause={()=>{setRunning(false);showTime(engine.time)}}
+        <Viewport startDrop={startDrop} scene={replay?.scene??scene} active={active&&!spatial} camera={camera} setCamera={setCamera} physics={engine} resetCamera={()=>setCamera(fit((replay?.scene??scene).camera))} tool={tool} setTool={setTool} selected={selected} running={running} pause={()=>{setRunning(false);showTime(engine.time)}}
           replay={replayTracks?{tracks:replayTracks,index:replayIndex,externalForceApplied:replay?.externalForceApplied}:undefined}
           display={display} setDisplay={setDisplay} trailSince={trailSince} baseline={isReplay?undefined:baseline?.samples} select={select} change={change} remove={remove} report={setError}
-          ink={ink} drawShape={drawShape} connectionTool={connectionTool} connectionAngle={connectionAngle} applyInput={applyInput} applyVelocity={applyVelocity} anglePreview={running?undefined:anglePreview} openProperties={id=>{select(id);setPropertyTab('object');setPanel('properties')}}/>}
+          ink={ink} drawShape={drawShape} connectionTool={connectionTool} connectionAngle={connectionAngle} applyInput={applyInput} applyVelocity={applyVelocity} anglePreview={running?undefined:anglePreview} openProperties={id=>{select(id);openPanel('object')}}/>}
         {replay&&<ReplayControls replay={replay} index={replayIndex} seek={setReplayIndex} close={closeReplay} save={()=>saveRecording(replay)} active={active}/>}
         <div className="status-bar">
           <span className={running?'sim-status running':'sim-status'}><i/>{status}</span>
@@ -454,6 +509,10 @@ export function Lab({initial,initiallySaved,active,spaceAstronomy=false,spaceEle
           <span className="status-steps">固定步长 · 60 Hz</span>
           {scene.physicalMode==='free'&&!isReplay&&<span>自由干预</span>}
           {velocity&&!isReplay&&<span className="live-speed">|v| {Math.hypot(velocity.x,velocity.y).toFixed(2)} m/s</span>}
+          {live&&!isReplay&&<button className="focus-body" title="把选中的物体移到视野中央" aria-label="定位选中物体" onClick={()=>{
+            const {x,y}=live.getPosition()
+            setCamera({...camera,x,y})
+          }}><LocateFixed size={15}/><span>{scene.bodies.find(b=>b.id===selected)?.name}</span></button>}
           <button className="text-button trail-clear" disabled={isReplay} onClick={()=>setTrailSince(engine.time+0.000001)}>清除轨迹</button>
         </div>
         {analysisOpen&&<div id="analysis-panel"><AnalysisPanel scene={replay?.scene??scene} results={replayTracks??engine.samples} selected={selected} select={select}
@@ -468,9 +527,10 @@ export function Lab({initial,initiallySaved,active,spaceAstronomy=false,spaceEle
             <button className="button compact" onClick={()=>setModelView(false)}>返回平面编辑</button></div>}
       </div>
       {panel==='properties'&&<div className="inspector-wrap">
-        <fieldset className="inspector-lock" disabled={isReplay}>
-          <Inspector scene={scene} selected={selected} select={select} change={change} applyAngle={applyAngle} initialTab={propertyTab} onClose={()=>setPanel('none')}
-            livePosition={live?live.getPosition():undefined} liveVelocity={velocity}/>
+        <fieldset className="inspector-lock">
+          <Inspector scene={replay?.scene??scene} selected={selected} select={select} change={change} applyAngle={applyAngle} tab={propertyTab} setTab={setPropertyTab} readOnly={isReplay} onClose={()=>setPanel('none')}
+            livePosition={isReplay?replaySample:live?.getPosition()}
+            liveVelocity={isReplay?(replaySample?{x:replaySample.vx,y:replaySample.vy}:undefined):velocity}/>
         </fieldset>
       </div>}
     </div>

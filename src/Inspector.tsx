@@ -59,17 +59,21 @@ type Props = {
   scene:Experiment; selected:string; select:(id:string)=>void; change:(patch:Partial<Experiment>,freePlacement?:boolean)=>boolean
   applyAngle:(id:string,angle:number)=>boolean
   livePosition?:Point;liveVelocity?:Point
-  initialTab?:'object'|'world'
+  tab:'object'|'world'
+  setTab:(tab:'object'|'world')=>void
+  readOnly?:boolean
   onClose?:()=>void
 }
-export function Inspector({scene,selected,select,change,applyAngle,livePosition,liveVelocity,initialTab='object',onClose}:Props) {
-  const [tab,setTab]=useState<'object'|'world'>(initialTab)
-  const previous=useRef({initialTab,selected})
-  useEffect(()=>{
-    if(selected!==previous.current.selected)setTab('object')
-    else if(initialTab!==previous.current.initialTab)setTab(initialTab)
-    previous.current={initialTab,selected}
-  },[initialTab,selected])
+export function Inspector({scene,selected,select,change,applyAngle,livePosition,liveVelocity,tab,setTab,readOnly,onClose}:Props) {
+  const content=useRef<HTMLFieldSetElement>(null)
+  useEffect(()=>{content.current?.scrollTo(0,0)},[tab,selected])
+  function jump(section:string) {
+    const heading=content.current?.querySelector<HTMLElement>('[data-section="'+section+'"]')
+    if(heading) {
+      heading.focus({preventScroll:true})
+      heading.scrollIntoView({block:'start'})
+    }
+  }
   const b=scene.bodies.find(b=>b.id===selected),j=scene.joints.find(j=>j.id===selected)
   const assembly=connectionAssembly(scene,selected)
   const [showParts,setShowParts]=useState(false)
@@ -101,10 +105,16 @@ export function Inspector({scene,selected,select,change,applyAngle,livePosition,
   return <aside className="inspector" aria-label="参数面板">
     <div className="panel-title"><span className="panel-title-icon"><SlidersHorizontal size={14}/></span> <span>参数</span>{onClose&&<button className="icon" aria-label="关闭参数面板" title="关闭参数面板" onClick={onClose}><X size={16}/></button>}</div>
     <div className="tabs inspector-tabs">
-      <button className={tab==='object'?'chosen':''} onClick={()=>setTab('object')}>物体</button>
-      <button className={tab==='world'?'chosen':''} onClick={()=>setTab('world')}>环境</button>
+      <button aria-pressed={tab==='object'} className={tab==='object'?'chosen':''} onClick={()=>setTab('object')}>物体</button>
+      <button aria-pressed={tab==='world'} className={tab==='world'?'chosen':''} onClick={()=>setTab('world')}>环境</button>
     </div>
-    <div className="inspector-content">
+    {tab==='object'&&b&&!readOnly&&<div className="parameter-links" role="group" aria-label="快速定位参数">
+      <button onClick={()=>jump('physical')}>物理</button>
+      {b.type==='dynamic'&&<button onClick={()=>jump('motion')}>速度</button>}
+      <button onClick={()=>jump('geometry')}>尺寸与位置</button>
+      <button onClick={()=>jump('notes')}>笔记</button>
+    </div>}
+    <fieldset ref={content} className="inspector-content" disabled={readOnly}>
       {tab==='world'?<>
         <div className="object-title"><span className="object-icon"><Globe2 size={19}/></span><div><strong>环境设置</strong><small>国际单位制 · Y 轴向上</small></div></div>
         <div className="prop-group">
@@ -143,25 +153,8 @@ export function Inspector({scene,selected,select,change,applyAngle,livePosition,
         </select></label>
         {b&&fields&&<div key={b.id}>
           <div className="object-title"><span className={'object-icon '+b.color} style={b.color.startsWith('#')?{color:b.color}:undefined}>{fields.kind==='circle'?<Circle size={18}/>:fields.kind==='polygon'?<Hexagon size={18}/>:fields.kind==='freeform'?<PenLine size={18}/>:fields.kind==='track'?<Spline size={18}/>:<Box size={18}/>}</span><div><strong>{b.name}</strong><small>{b.type==='dynamic'?'动态物体':'静态物体'} · {roleLabels[role]}</small></div></div>
-          {scene.coordinates.mode!=='none'&&displayed&&polar&&<div className="prop-group">
-            <h3>当前坐标</h3>
-            <NumberField label="世界 X" unit="m" value={position?.x??0} onCommit={()=>true} readOnly/>
-            <NumberField label="世界 Y" unit="m" value={position?.y??0} onCommit={()=>true} readOnly/>
-            {scene.coordinates.mode==='cartesian'?<>
-              <NumberField label="显示 X" unit="m" value={displayed.x} onCommit={()=>true} readOnly/>
-              <NumberField label="显示 Y" unit="m" value={displayed.y} onCommit={()=>true} readOnly/>
-            </>:<>
-              <NumberField label="极径 r" unit="m" value={polar.r} onCommit={()=>true} readOnly/>
-              {polar.theta===undefined?<Readout label="极角 θ" value="—"/>:<NumberField label="极角 θ" unit="°" value={polar.theta*180/Math.PI} onCommit={()=>true} readOnly/>}
-              {components?<>
-                <NumberField label="径向速度" unit="m/s" value={components.radial} onCommit={()=>true} readOnly/>
-                <NumberField label="切向速度" unit="m/s" value={components.tangential} onCommit={()=>true} readOnly/>
-              </>:<><Readout label="径向速度" value="—"/><Readout label="切向速度" value="—"/></>}
-            </>}
-            <p className="muted role-hint">只读测量值 · 世界位置 {(position?.x??0).toFixed(2)}, {(position?.y??0).toFixed(2)} m</p>
-          </div>}
           <div className="prop-group">
-            <h3>物理属性</h3>
+            <h3 tabIndex={-1} data-section="physical">物理属性</h3>
             {!collisionFree&&fields.kind!=='track'&&!(fields.kind==='freeform'&&!fields.closed)&&<>
               <NumberField label="质量" unit="kg" min={0.001} max={100000} value={b.mass} onCommit={mass=>patch({mass})}/>
               <NumberField label="面密度" unit="kg/m²" min={0.000001} value={b.mass/area(fields)} onCommit={density=>patch({mass:density*area(fields)})}/>
@@ -188,15 +181,32 @@ export function Inspector({scene,selected,select,change,applyAngle,livePosition,
             <NumberField label="电荷量" unit="nC" min={-1000} max={1000} value={b.charge??0} onCommit={charge=>patch({charge})}/>
             {!specialRole&&fields.kind!=='surface'&&fields.kind!=='track'&&!(fields.kind==='freeform'&&!fields.closed)&&<label className="plain-select">物体类型<select aria-label="物体类型" value={b.type} onChange={e=>patch({type:e.target.value as BodyConfig['type']})}><option value="dynamic">动态</option><option value="static">静态</option></select></label>}
           </div>
+          {scene.coordinates.mode!=='none'&&displayed&&polar&&<div className="prop-group">
+            <h3>当前坐标</h3>
+            <NumberField label="世界 X" unit="m" value={position?.x??0} onCommit={()=>true} readOnly/>
+            <NumberField label="世界 Y" unit="m" value={position?.y??0} onCommit={()=>true} readOnly/>
+            {scene.coordinates.mode==='cartesian'?<>
+              <NumberField label="显示 X" unit="m" value={displayed.x} onCommit={()=>true} readOnly/>
+              <NumberField label="显示 Y" unit="m" value={displayed.y} onCommit={()=>true} readOnly/>
+            </>:<>
+              <NumberField label="极径 r" unit="m" value={polar.r} onCommit={()=>true} readOnly/>
+              {polar.theta===undefined?<Readout label="极角 θ" value="—"/>:<NumberField label="极角 θ" unit="°" value={polar.theta*180/Math.PI} onCommit={()=>true} readOnly/>}
+              {components?<>
+                <NumberField label="径向速度" unit="m/s" value={components.radial} onCommit={()=>true} readOnly/>
+                <NumberField label="切向速度" unit="m/s" value={components.tangential} onCommit={()=>true} readOnly/>
+              </>:<><Readout label="径向速度" value="—"/><Readout label="切向速度" value="—"/></>}
+            </>}
+            <p className="muted role-hint">只读测量值 · 世界位置 {(position?.x??0).toFixed(2)}, {(position?.y??0).toFixed(2)} m</p>
+          </div>}
           {b.type==='dynamic'&&<div className="prop-group">
-            <h3>初始运动</h3>
+            <h3 tabIndex={-1} data-section="motion">初始运动</h3>
             <NumberField label="初始速度 X" unit="m/s" min={-10000} max={10000} value={b.velocity.x}
               onCommit={x=>patch({velocity:{...b.velocity,x}})}/>
             <NumberField label="初始速度 Y" unit="m/s" min={-10000} max={10000} value={b.velocity.y}
               onCommit={y=>patch({velocity:{...b.velocity,y}})}/>
           </div>}
           <div className="prop-group">
-            <h3>几何参数</h3>
+            <h3 tabIndex={-1} data-section="geometry">几何参数</h3>
             <NumberField label="X 坐标" unit="m" value={b.position.x} onCommit={x=>patch({position:{...b.position,x}})}/>
             <NumberField label="Y 坐标" unit="m" value={b.position.y} onCommit={y=>patch({position:{...b.position,y}})}/>
             <NumberField label="旋转角" unit="°" min={-3600} max={3600} value={b.angle*180/Math.PI} onCommit={n=>applyAngle(b.id,n*Math.PI/180)}/>
@@ -277,9 +287,9 @@ export function Inspector({scene,selected,select,change,applyAngle,livePosition,
         </div>}
         {!b&&!j&&!assembly&&<p className="muted empty-inspector">选择物体或连接件以编辑它的物理参数。</p>}
       </>}
-      <div className="prop-group notes"><h3>实验笔记</h3>
+      <div className="prop-group notes"><h3 tabIndex={-1} data-section="notes">实验笔记</h3>
         <textarea key={scene.id+':'+scene.notes} aria-label="实验笔记" defaultValue={scene.notes} maxLength={10000} placeholder="记录你的假设或观察结果…" onBlur={e=>{if(e.target.value!==scene.notes)change({notes:e.target.value})}}/>
       </div>
-    </div>
+    </fieldset>
   </aside>
 }

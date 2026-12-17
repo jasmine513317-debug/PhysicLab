@@ -1,3 +1,4 @@
+import { ControlRail } from './ControlRail'
 import { useEffect, useId, useMemo, useState, type ReactNode } from 'react'
 import { Download, Minus, Pause, Play, Plus, RotateCcw, Save, StepForward, Trash2, Undo2, Redo2 } from 'lucide-react'
 import { astronomySchema, AU_KM, SOLAR_MASS_KG, EARTH_MASS_KG, MOON_MASS_KG, MAX_CELESTIAL_BODIES, MIN_ORBIT_AXIS_AU, MAX_ORBIT_AXIS_AU, astronomyTemplates, planetCatalog, createAstronomyExperiment, createCelestialBody, createPlanetBody, orbitingBody, orbitalPrimary, KM_PER_SECOND_PER_AU_PER_YEAR, METERS_PER_SECOND_SQUARED_PER_AU_PER_YEAR_SQUARED, SOLAR_GRAVITY, type AstronomyExperiment, type CelestialBody } from './astronomy'
@@ -312,12 +313,12 @@ function AstronomyEditor({initial,initiallySaved,active,updateSavedAddress}:{ini
       </dl>
     </header>
     <div className="lab-command">
-      <nav className="astronomy-presets rail" aria-label="天体实验模板">
+      <nav className="astronomy-presets rail" aria-label="天体实验模板"><ControlRail label="切换模板">
         <span className="rail-label" aria-hidden="true">模板</span>
         {astronomyTemplates.map(template=><a key={template.id} className="button compact" href={appUrl('/lab?domain=astrophysics&preset='+template.id)}>{template.title}</a>)}
         {extendedTemplates.filter(template=>template.domain==='astrophysics').map(template=><a key={template.id} className="button compact" href={extensionUrl(template.id)}>{template.title}</a>)}
         <a className="button compact" href={appUrl('/lab?domain=astrophysics&new=1')}><Plus size={14}/> 空白天体实验</a>
-      </nav>
+      </ControlRail></nav>
       <div className="astronomy-actions">
         <button className="button compact" onClick={()=>downloadText(scene.title,'json','application/json',JSON.stringify(scene,null,2))}><Download size={15}/> 导出场景 JSON</button>
         <button className="button compact primary" disabled={saving} onClick={()=>void save()}><Save size={15}/> {saving?'保存中…':saved===scene?'已保存':'保存实验'}</button>
