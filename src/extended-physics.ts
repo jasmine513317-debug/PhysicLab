@@ -1,4 +1,4 @@
-import type { StandardScene, HallSettings, ParticleSettings, PendulumSettings, RcSettings } from './extended-experiments'
+import type { StandardScene, HallSettings, PendulumSettings, RcSettings } from './extended-experiments'
 import { DoublePendulum, inductionState, ThreeBody } from './advanced-physics'
 import { buoyancyValues,leverValues,pulleyValues } from './schoolMechanics'
 

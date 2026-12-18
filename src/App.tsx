@@ -8,14 +8,16 @@ import { electrostaticTemplates, isElectrostatic } from './electrostatics'
 import { astronomyTemplates, type SavedExperiment } from './astronomy'
 import { extendedTemplates, extensionUrl, isExtension, particleTemplateUrl,particleTemplates,type Extension } from './extended-experiments'
 import { downloadText } from './download'
-import { SceneDiagram } from './Viewport'
+import { SceneDiagram } from './SceneDiagram'
 import { appPath, appUrl } from './routes'
 import { domains, type Domain } from './domains'
 import { ExperimentChooser } from './ExperimentChooser'
 import { Diagram, Insignia } from './splash/Diagram'
 import { SplashScreen } from './splash/SplashScreen'
-const Lab = lazy(() => import('./Lab').then(module => ({default:module.Lab})))
-const GeometryStudio = lazy(() => import('./GeometryStudio').then(module => ({default:module.GeometryStudio})))
+const loadLab=()=>import('./Lab')
+const loadGeometryStudio=()=>import('./GeometryStudio')
+const Lab = lazy(() => loadLab().then(module => ({default:module.Lab})))
+const GeometryStudio = lazy(() => loadGeometryStudio().then(module => ({default:module.GeometryStudio})))
 const ElectrostaticLab = lazy(() => import('./ElectrostaticLab').then(module => ({default:module.ElectrostaticLab})))
 const AstronomyLab = lazy(() => import('./AstronomyLab').then(module => ({default:module.AstronomyLab})))
 const ExtendedLab = lazy(() => import('./ExtendedLab').then(module => ({default:module.ExtendedLab})))
@@ -86,12 +88,36 @@ function AppShell({page,entries,error,loading,children}:{page:Page;entries:Saved
   const [quiet,setQuiet]=useState(()=>{try{return localStorage.getItem('physiclab:reduced-motion')==='true'}catch{return false}})
   const [saveState,setSaveState]=useState('本地工作区')
   useEffect(()=>{
+    const query=matchMedia('(max-width: 1100px)')
+    const update=()=>setCompact(query.matches)
+    query.addEventListener('change',update)
+    return ()=>query.removeEventListener('change',update)
+  },[])
+  useEffect(()=>{
     const save=()=>setSaveState('已保存到浏览器')
-    const dirty=()=>setSaveState('本地工作区')
+    const dirty=(event:Event)=>{
+      if(event.target instanceof Element&&event.target.closest('.studio-settings,.studio-filters'))return
+      setSaveState('本地工作区')
+    }
     window.addEventListener('physiclab:saved',save)
     document.addEventListener('input',dirty)
     return ()=>{window.removeEventListener('physiclab:saved',save);document.removeEventListener('input',dirty)}
   },[])
+  useEffect(()=>{
+    if(!settings)return
+    function dismiss(event:PointerEvent) {
+      if(event.target instanceof Element&&!event.target.closest('.studio-settings,[aria-label="设置和本地账户"]'))setSettings(false)
+    }
+    function escape(event:KeyboardEvent) {
+      if(event.key!=='Escape'||event.isComposing||event.defaultPrevented)return
+      event.preventDefault()
+      setSettings(false)
+      document.querySelector<HTMLElement>('[aria-label="设置和本地账户"]')?.focus()
+    }
+    document.addEventListener('pointerdown',dismiss)
+    document.addEventListener('keydown',escape)
+    return ()=>{document.removeEventListener('pointerdown',dismiss);document.removeEventListener('keydown',escape)}
+  },[settings])
   useEffect(()=>{
     if(!immersive)return
     const close=(event:KeyboardEvent)=>{if(event.key==='Escape')setImmersive(false)}
@@ -133,8 +159,8 @@ function AppShell({page,entries,error,loading,children}:{page:Page;entries:Saved
       <nav className="sidebar-nav" aria-label="主导航">
         <span className="sidebar-nav-label" aria-hidden="true">工作区</span>
         <a href={appUrl('/')} title="首页"><HomeIcon size={18}/><span>首页</span></a>
-        <a className={page==='lab'?'current':''} href={appUrl('/lab')} aria-current={page==='lab'?'page':undefined} title="实验台"><Activity size={18}/><span>实验台</span></a>
-        <a className={page==='geometry'?'current':''} href={appUrl('/geometry')} aria-current={page==='geometry'?'page':undefined} title="几何工作室"><Shapes size={18}/><span>几何工作室</span></a>
+        <a className={page==='lab'?'current':''} href={appUrl('/lab')} aria-current={page==='lab'?'page':undefined} title="实验台" onPointerEnter={()=>void loadLab()} onFocus={()=>void loadLab()}><Activity size={18}/><span>实验台</span></a>
+        <a className={page==='geometry'?'current':''} href={appUrl('/geometry')} aria-current={page==='geometry'?'page':undefined} title="几何工作室" onPointerEnter={()=>void loadGeometryStudio()} onFocus={()=>void loadGeometryStudio()}><Shapes size={18}/><span>几何工作室</span></a>
         <a className={page==='library'?'current':''} href={appUrl('/experiments')} aria-current={page==='library'?'page':undefined} title="实验库"><LibraryBig size={18}/><span>实验库</span><span className="nav-count" aria-hidden="true">{entries.length||''}</span></a>
       </nav>
       <div className="sidebar-scroll">

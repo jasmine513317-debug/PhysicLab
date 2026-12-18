@@ -79,20 +79,6 @@ function decimate(points:readonly Point[],closed:boolean,limit=240) {
   return result
 }
 
-function chaikin(points:readonly Point[],closed:boolean) {
-  if(points.length<3)return [...points]
-  const result:Point[]=[]
-  if(!closed)result.push(points[0])
-  const count=points.length-(closed?0:1)
-  for(let i=0;i<count;i++) {
-    const a=points[i],b=points[(i+1)%points.length]
-    result.push({x:a.x*.75+b.x*.25,y:a.y*.75+b.y*.25})
-    result.push({x:a.x*.25+b.x*.75,y:a.y*.25+b.y*.75})
-  }
-  if(!closed)result.push(points.at(-1)!)
-  return result
-}
-
 function isClosedStroke(points:readonly Point[],diagonal:number) {
   if(points.length<5)return false
   const gap=distance(points[0],points.at(-1)!)

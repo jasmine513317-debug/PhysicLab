@@ -25,6 +25,7 @@ export async function openProperties(page: Page, tab: 'object' | 'world' = 'obje
 
 export async function openAnalysis(page: Page) {
   await openWorkbenchPanel(page, '分析')
+  await expect(page.getByRole('region', { name: '数据分析' })).toBeVisible()
 }
 
 export function pixelOf(box: {x: number; y: number; width: number; height: number}, camera: Camera, point: Point): Point {

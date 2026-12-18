@@ -54,7 +54,6 @@ function stroke(ctx:CanvasRenderingContext2D,points:Point[],color:string,width=1
 function paint(ctx:CanvasRenderingContext2D,view:View,scene:AstronomyExperiment,selected:string,orbit:TwoBodyOrbit|undefined,bodies:CelestialBody[],camera:Camera,system?:AstronomySystem,anchorId?:string,axisOrigin?:Point) {
   const layers=scene.layers
   const reference=orbit?.elements
-  const initialDistance=orbit?Math.hypot(orbit.initial.relative.x,orbit.initial.relative.y):1
   const ellipse=referenceEllipse(reference)
   const origin=systemCenter(bodies.length?bodies:scene.bodies)
   const relativeScreen=(p:Point)=>screenPoint({x:p.x+origin.x,y:p.y+origin.y},camera,view)

@@ -412,6 +412,8 @@ kbd {font:11px var(--mono);padding:1px 4px;background:var(--panel);border:1px so
 .empty-inspector {padding:16px 12px;border:1px dashed var(--line);border-radius:7px;text-align:center;font-size:11.5px;line-height:1.65;color:var(--dim)}
 .role-hint {font-size:10.5px;line-height:1.6;margin:2px 0 4px}
 .analysis-panel {position:relative;flex:0 0 244px;min-height:0;display:flex;flex-direction:column;background:#131315;border-top:1px solid var(--line-strong)}
+.analysis-loading {width:410px;max-width:100%}
+@media (max-width:900px) {.analysis-loading {width:100%;flex-basis:270px}}
 .analysis-resizer {position:absolute;top:-4px;left:0;right:0;height:8px;z-index:2;cursor:ns-resize;touch-action:none}
 .analysis-resizer::after {content:"";display:block;width:32px;height:3px;margin:2px auto 0;border-radius:3px;background:var(--subtle)}
 .analysis-resizer:hover::after,.analysis-resizer:focus-visible::after {background:var(--accent)}

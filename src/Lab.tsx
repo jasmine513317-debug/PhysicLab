@@ -6,7 +6,7 @@ import { Tools, Viewport, type Primitive, type Tool } from './Viewport'
 import type { DrawnShape } from './drawnShapes'
 import { connectionAssembly,type ConnectionTool } from './springs'
 import { Inspector } from './Inspector'
-import { AnalysisPanel, type Baseline } from './AnalysisPanel'
+import type { Baseline } from './AnalysisPanel'
 import { defaultDisplay } from './render'
 import { loadReplay, saveExperiment, saveReplay } from './repository'
 import { ReplayControls } from './ReplayControls'
@@ -25,9 +25,16 @@ import { ApparatusViewport } from './ApparatusViewport'
 import { planarModel } from './workbenchModels'
 
 const fit=(camera:Camera)=>({...camera,scale:Math.min(camera.scale,Math.max(25,(window.innerWidth-(window.innerWidth>1000?450:80))/10.6))})
+const loadAnalysisPanel=()=>import('./AnalysisPanel')
+const loadSpatialWorkbench=()=>import('./SpatialWorkbench')
+// Recharts is only needed once the analysis panel opens; hovering the button warms it up.
+const AnalysisPanel=lazy(()=>loadAnalysisPanel().then(module=>({default:module.AnalysisPanel})))
 const SpatialWorkbench=lazy(async()=>{
-  const feature=await import('./SpatialWorkbench')
-  await feature.initializeSpatialRigid()
+  // Fetch the workbench UI and the Rapier engine in parallel instead of in sequence.
+  const [feature]=await Promise.all([
+    loadSpatialWorkbench(),
+    import('./spatialRigid').then(module=>module.initializeSpatialRigid()),
+  ])
   return feature
 })
 type EditSnapshot = {
@@ -434,9 +441,9 @@ export function Lab({initial,initiallySaved,active,spaceAstronomy=false,spaceEle
     setPropertyTab(tab);setPanel('properties');setMoreOpen(false)
   }
   const properties=<button className="button compact" aria-label="属性" title="物体属性" aria-expanded={panel==='properties'&&propertyTab==='object'} onClick={()=>openPanel('object')}><Box size={16}/>属性</button>
-  const analysis=<button className="button compact" aria-label="分析" title="数据分析" aria-expanded={analysisOpen} aria-controls="analysis-panel" onClick={()=>{setPanel('none');setAnalysisOpen(true);setMoreOpen(false)}}><Activity size={16}/>分析</button>
+  const analysis=<button className="button compact" aria-label="分析" title="数据分析" aria-expanded={analysisOpen} aria-controls="analysis-panel" onPointerEnter={()=>void loadAnalysisPanel()} onFocus={()=>void loadAnalysisPanel()} onClick={()=>{setPanel('none');setAnalysisOpen(true);setMoreOpen(false)}}><Activity size={16}/>分析</button>
   const secondaryActions=<>
-    <button className="button compact" aria-label="切换到三维工作台" title="三维工作台预览" disabled={isReplay} onClick={enterSpatial}>3D</button>
+    <button className="button compact" aria-label="切换到三维工作台" title="三维工作台预览" disabled={isReplay} onPointerEnter={()=>void loadSpatialWorkbench()} onFocus={()=>void loadSpatialWorkbench()} onClick={enterSpatial}>3D</button>
     <button className="button compact" aria-pressed={modelView} disabled={isReplay} onClick={()=>{setModelView(!modelView);setMoreOpen(false)}}>{modelView?'返回绘制':'立体观察'}</button>
     <button className="icon" aria-label="撤销" title="撤销编辑（Ctrl / ⌘ + Z）" disabled={isReplay||!editHistory.current.undo.length} onClick={()=>restoreEdit('undo')}><Undo2 size={17}/></button>
     <button className="icon" aria-label="重做" title="重做编辑（Ctrl + Y 或 Ctrl / ⌘ + Shift + Z）" disabled={isReplay||!editHistory.current.redo.length} onClick={()=>restoreEdit('redo')}><Redo2 size={17}/></button>
@@ -515,11 +522,16 @@ export function Lab({initial,initiallySaved,active,spaceAstronomy=false,spaceEle
           }}><LocateFixed size={15}/><span>{scene.bodies.find(b=>b.id===selected)?.name}</span></button>}
           <button className="text-button trail-clear" disabled={isReplay} onClick={()=>setTrailSince(engine.time+0.000001)}>清除轨迹</button>
         </div>
-        {analysisOpen&&<div id="analysis-panel"><AnalysisPanel scene={replay?.scene??scene} results={replayTracks??engine.samples} selected={selected} select={select}
+        {analysisOpen&&<div id="analysis-panel"><Suspense fallback={<section className="analysis-panel analysis-loading" aria-busy="true">
+          <div className="analysis-heading"><div className="panel-title"><Activity size={16}/> 数据分析</div><div className="analysis-actions">
+            <button className="icon" aria-label="关闭分析面板" title="关闭分析面板" onClick={()=>setAnalysisOpen(false)}><X size={16}/></button>
+          </div></div>
+          <div className="chart-wrap"><p className="chart-empty" role="status">正在打开数据分析…</p></div>
+        </section>}><AnalysisPanel scene={replay?.scene??scene} results={replayTracks??engine.samples} selected={selected} select={select}
           baseline={isReplay?undefined:baseline} setBaseline={setBaseline} replay={isReplay} onClose={()=>setAnalysisOpen(false)}
           settings={analysisView} onSettings={setAnalysisView}
           interventions={replay?replay.interventions:engine.interventions}
-          externalForceApplied={replay?replay.externalForceApplied:engine.externalForceApplied}/></div>}
+          externalForceApplied={replay?replay.externalForceApplied:engine.externalForceApplied}/></Suspense></div>}
         {!modelView||isReplay?<Tools locked={isReplay} tool={tool} setTool={setTool} display={display} toggle={key=>setDisplay({...display,[key]:!display[key]})}
           ink={ink} setInk={setInk} addPrimitive={addPrimitive} drawShape={drawShape} setDrawShape={setDrawShape}
           connectionTool={connectionTool} setConnectionTool={setConnectionTool} connectionAngle={connectionAngle} setConnectionAngle={setConnectionAngle} setVectorEdit={mode=>setDisplay({...display,editForce:mode==='force',editVelocity:mode==='velocity'})}/>:
@@ -535,7 +547,14 @@ export function Lab({initial,initiallySaved,active,spaceAstronomy=false,spaceEle
       </div>}
     </div>
   </main>
-  {spatialBase&&<main className="lab" hidden={!spatial}><Suspense fallback={<p className="muted">正在打开三维工作台…</p>}>
+  {spatialBase&&<main className="lab" hidden={!spatial}><Suspense fallback={<div className="lab lab-loading" aria-busy="true">
+    <div className="lab-top">
+      <div className="lab-identity"><button className="button compact" onClick={()=>setSpatial(false)}><ArrowLeft size={15}/> 返回 2D</button></div>
+      <span className="skeleton skeleton-run" aria-hidden="true"/>
+      <div className="lab-actions" aria-hidden="true"><span className="skeleton skeleton-actions"/></div>
+    </div>
+    <div className="lab-loading-stage"><Box size={18} aria-hidden="true"/><p role="status">正在加载三维工作台与刚体引擎…</p><i aria-hidden="true"/></div>
+  </div>}>
     <SpatialWorkbench source={spatialBase.scene} physics={spatialBase.physics} active={active&&spatial} astronomy={spaceAstronomy} electromagnetism={spaceElectric} exit={()=>setSpatial(false)}
       snapshotPlanar={snapshotPlanar} restorePlanar={restorePlanar}/>
   </Suspense></main>}</>

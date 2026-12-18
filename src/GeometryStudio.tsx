@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { ArrowUpRight, Download, Hand, MousePointer2, PenLine, Redo2, Spline, Undo2, Upload } from 'lucide-react'
 import { CurveCanvas, SurfaceCanvas } from './GeometryCanvas'
-import { decodeGeometry, defaultGeometry, defaultGeometryImport, geometryExperiment, geometryModes, geometryPaths, insertNode, makeMesh, meshObj, moveNode, primitive, primitives, type CurveNode, type GeometryImportOptions, type GeometryProject } from './geometry'
+import { decodeGeometry, defaultGeometry, defaultGeometryImport, geometryExperiment, geometryModes, geometryPaths, insertNode, makeMesh, meshObj, moveNode, primitive, primitives, type GeometryImportOptions, type GeometryProject } from './geometry'
 import { saveExperiment } from './repository'
 import { downloadText } from './download'
 import { appUrl } from './routes'
